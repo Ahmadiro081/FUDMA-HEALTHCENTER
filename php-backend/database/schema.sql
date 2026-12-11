@@ -603,4 +603,30 @@ CREATE TABLE IF NOT EXISTS `ward_rounds` (
     ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 14. Pharmacy Stock Adjustments & Expiry Audit Ledger
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `pharmacy_stock_adjustments` (
+  `id` CHAR(36) NOT NULL,
+  `medication_id` CHAR(36) NOT NULL,
+  `adjustment_type` ENUM('Restock', 'Expired Disposal', 'Damaged', 'Audit Correction') NOT NULL,
+  `quantity_delta` INT NOT NULL,
+  `previous_stock` INT UNSIGNED NOT NULL DEFAULT 0,
+  `new_stock` INT UNSIGNED NOT NULL DEFAULT 0,
+  `batch_number` VARCHAR(80) NULL,
+  `expiry_date` DATE NULL,
+  `reason` VARCHAR(500) NOT NULL,
+  `recorded_by` CHAR(36) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_stock_adj_med` (`medication_id`, `created_at`),
+  KEY `idx_stock_adj_created` (`created_at`),
+  CONSTRAINT `fk_stock_adj_med`
+    FOREIGN KEY (`medication_id`) REFERENCES `medications` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_stock_adj_user`
+    FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

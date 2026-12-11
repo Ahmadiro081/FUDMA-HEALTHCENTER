@@ -19,6 +19,7 @@ import type {
   PaymentRecord,
   PendingBillingCharge,
   PharmacyDispensing,
+  PharmacyStockAdjustment,
   Prescription,
   PrescriptionItem,
   Profile,
@@ -148,6 +149,7 @@ export interface DatabaseState {
   prescriptions: StoredPrescription[];
   prescription_items: PrescriptionItem[];
   pharmacy_dispensing: PharmacyDispensing[];
+  pharmacy_stock_adjustments: PharmacyStockAdjustment[];
   invoices: StoredInvoice[];
   invoice_items: InvoiceItem[];
   payments: PaymentRecord[];
@@ -328,6 +330,7 @@ function createInitialSeed(): DatabaseState {
       prescriptions: [],
       prescription_items: [],
       pharmacy_dispensing: [],
+      pharmacy_stock_adjustments: [],
       invoices: [],
       invoice_items: [],
       payments: [],
@@ -919,7 +922,7 @@ function createInitialSeed(): DatabaseState {
       stock_quantity: 14,
       reorder_level: 20,
       unit_label: 'Packs',
-      expiry_date: '2027-05-25',
+      expiry_date: new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10),
       created_at: now,
       updated_at: now,
     },
@@ -934,9 +937,44 @@ function createInitialSeed(): DatabaseState {
       stock_quantity: 310,
       reorder_level: 60,
       unit_label: 'Sachets',
-      expiry_date: '2028-04-18',
+      expiry_date: new Date(Date.now() + 52 * 86400000).toISOString().slice(0, 10),
       created_at: now,
       updated_at: now,
+    },
+  ];
+
+  const pharmacy_stock_adjustments: PharmacyStockAdjustment[] = [
+    {
+      id: 'adj10000-0000-4000-8000-000000000001',
+      medication_id: med1Id,
+      medication_name: 'Coartem 80/480mg',
+      medication_sku: 'MED-001',
+      adjustment_type: 'Restock',
+      quantity_delta: 60,
+      previous_stock: 85,
+      new_stock: 145,
+      batch_number: 'BN-2026-CT88',
+      expiry_date: '2027-08-30',
+      reason: 'Monthly distributor replenishment (Invoice #SUP-4412)',
+      recorded_by: uPharmId,
+      recorded_by_name: 'Pharm. Chinedu Okafor',
+      created_at: now,
+    },
+    {
+      id: 'adj10000-0000-4000-8000-000000000002',
+      medication_id: med4Id,
+      medication_name: 'Augmentin 625mg',
+      medication_sku: 'MED-004',
+      adjustment_type: 'Expired Disposal',
+      quantity_delta: -6,
+      previous_stock: 18,
+      new_stock: 12,
+      batch_number: 'BN-2024-AG19',
+      expiry_date: '2026-04-30',
+      reason: 'Quarantined & disposed expired blister packs during shelf audit',
+      recorded_by: uPharmId,
+      recorded_by_name: 'Pharm. Chinedu Okafor',
+      created_at: now,
     },
   ];
 
@@ -1540,6 +1578,7 @@ function createInitialSeed(): DatabaseState {
     prescriptions,
     prescription_items,
     pharmacy_dispensing,
+    pharmacy_stock_adjustments,
     invoices,
     invoice_items,
     payments,
@@ -1591,6 +1630,7 @@ export function loadDb(): DatabaseState {
     if (!Array.isArray(parsed.beds)) parsed.beds = [];
     if (!Array.isArray(parsed.admissions)) parsed.admissions = [];
     if (!Array.isArray(parsed.ward_rounds)) parsed.ward_rounds = [];
+    if (!Array.isArray(parsed.pharmacy_stock_adjustments)) parsed.pharmacy_stock_adjustments = [];
     cachedState = parsed;
     return cachedState;
   } catch {

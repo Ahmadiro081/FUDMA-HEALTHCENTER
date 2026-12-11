@@ -143,6 +143,12 @@ try {
     if ($method === 'PATCH' && preg_match('#^/api/(?:medications|pharmacy/medications)/([^/]+)$#', $path, $m)) {
         DiagnosticsPharmacyController::updateMedication($pdo, $m[1]);
     }
+    if ($method === 'POST' && preg_match('#^/api/(?:medications|pharmacy/medications)/([^/]+)/adjust$#', $path, $m)) {
+        DiagnosticsPharmacyController::adjustMedicationStock($pdo, $m[1]);
+    }
+    if ($method === 'GET' && $path === '/api/pharmacy/adjustments') {
+        DiagnosticsPharmacyController::listStockAdjustments($pdo);
+    }
     if ($method === 'GET' && ($path === '/api/prescriptions' || $path === '/api/pharmacy/prescriptions')) {
         DiagnosticsPharmacyController::listPrescriptions($pdo);
     }
@@ -189,6 +195,9 @@ try {
     }
     if ($method === 'GET' && $path === '/api/billing/shift-report') {
         BillingController::shiftReport($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/billing/hmo-claims') {
+        BillingController::hmoClaims($pdo);
     }
 
     // --- Inpatient Wards, Beds & Admissions ---

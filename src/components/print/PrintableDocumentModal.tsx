@@ -6,6 +6,7 @@ import {
   useClinicSettings,
 } from '../../lib/clinicBranding';
 import type {
+  HmoClaimsReport,
   InvoiceRecord,
   LaboratoryRequest,
   PatientMedicalFolder,
@@ -21,7 +22,8 @@ export type PrintableDocument =
   | { type: 'prescription'; prescription: Prescription }
   | { type: 'shift_report'; report: ShiftClosingReport }
   | { type: 'discharge_summary'; admission: WardAdmission; patient?: PatientRecord | null }
-  | { type: 'patient_folder'; folder: PatientMedicalFolder };
+  | { type: 'patient_folder'; folder: PatientMedicalFolder }
+  | { type: 'hmo_statement'; report: HmoClaimsReport };
 
 interface PrintableDocumentModalProps {
   document: PrintableDocument | null;
@@ -98,6 +100,8 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
       ? `End-of-Day Shift Closing Report · ${document.report.report_date}`
       : document.type === 'discharge_summary'
       ? `Inpatient Discharge Summary · ${document.admission.admission_code}`
+      : document.type === 'hmo_statement'
+      ? `HMO Statement of Account · ${document.report.provider_filter || 'All HMO Providers'}`
       : `Patient Medical Summary · ${document.folder.patient.hospital_number}`;
 
   const docHeading =
@@ -113,6 +117,8 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
       ? 'End-of-Day Shift Closing Report'
       : document.type === 'discharge_summary'
       ? 'Inpatient Discharge Summary'
+      : document.type === 'hmo_statement'
+      ? 'Corporate / HMO Statement of Account'
       : 'Comprehensive Medical Summary';
 
   const docRefCode =
@@ -126,6 +132,8 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
       ? `${document.report.report_date} (${currencyCode})`
       : document.type === 'discharge_summary'
       ? document.admission.admission_code
+      : document.type === 'hmo_statement'
+      ? `${document.report.provider_filter || 'ALL-HMO'} (${currencyCode})`
       : document.folder.patient.hospital_number;
 
   return (
@@ -1145,6 +1153,227 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {registrationNumber || 'Authorized Electronic Health Record Extract'}
+                    </p>
+                  </div>
+                </footer>
+              </div>
+            )}
+
+            {/* 7. HMO / CORPORATE STATEMENT OF ACCOUNT */}
+            {document.type === 'hmo_statement' && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-[#FAFAFC] p-4 text-xs">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Statement Addressed To
+                    </p>
+                    <p className="text-sm font-bold text-[#050038]">
+                      {document.report.provider_filter || 'All Corporate & HMO Providers'}
+                    </p>
+                    <p className="text-slate-600">
+                      Billing Account: Corporate / HMO Claims Schedule
+                    </p>
+                    <p className="text-slate-600">
+                      Total Claim Invoices:{' '}
+                      <span className="font-mono font-semibold text-[#050038]">
+                        {document.report.invoice_count}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="space-y-1 sm:text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Statement Period
+                    </p>
+                    <p className="font-mono font-bold text-[#050038]">
+                      {document.report.from_date || document.report.to_date
+                        ? `${document.report.from_date || 'Start'} to ${document.report.to_date || 'Present'}`
+                        : 'All Active Claim Dates'}
+                    </p>
+                    <p className="text-slate-600">
+                      Settlement Currency:{' '}
+                      <span className="font-mono font-semibold text-[#050038]">
+                        {currencyCode} ({currencySymbol})
+                      </span>
+                    </p>
+                    <p className="text-slate-600">Generated: {printedAt}</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Total Claims Billed
+                    </p>
+                    <p className="mt-1 font-mono text-base font-bold tabular-nums text-[#050038]">
+                      {fmtMoney(document.report.total_billed)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                      Total Settled / Remitted
+                    </p>
+                    <p className="mt-1 font-mono text-base font-bold tabular-nums text-emerald-700">
+                      {fmtMoney(document.report.total_settled)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#4262FF]/30 bg-[#4262FF]/5 p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#4262FF]">
+                      Net Outstanding Payable
+                    </p>
+                    <p className="mt-1 font-mono text-base font-bold tabular-nums text-[#050038]">
+                      {fmtMoney(document.report.outstanding_balance)}
+                    </p>
+                  </div>
+                </div>
+
+                {!document.report.provider_filter && document.report.providers.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Summary by HMO / Corporate Provider
+                    </h3>
+                    <table className="w-full text-left border-collapse border border-slate-200 text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                          <th className="py-2 px-3 font-bold">Provider / Corporate</th>
+                          <th className="py-2 px-3 text-center font-bold">Claims</th>
+                          <th className="py-2 px-3 text-center font-bold">Unpaid</th>
+                          <th className="py-2 px-3 text-right font-bold">Total Billed</th>
+                          <th className="py-2 px-3 text-right font-bold">Settled</th>
+                          <th className="py-2 px-3 text-right font-bold">Balance Due</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {document.report.providers.map((prov) => (
+                          <tr key={prov.provider_name}>
+                            <td className="py-2 px-3 font-semibold text-[#050038]">
+                              {prov.provider_name}
+                            </td>
+                            <td className="py-2 px-3 text-center font-mono tabular-nums">
+                              {prov.invoice_count}
+                            </td>
+                            <td className="py-2 px-3 text-center font-mono tabular-nums text-amber-700">
+                              {prov.unpaid_count}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">
+                              {fmtMoney(prov.total_billed)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700">
+                              {fmtMoney(prov.total_settled)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold tabular-nums text-[#050038]">
+                              {fmtMoney(prov.outstanding_balance)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Itemized Claim Schedule
+                  </h3>
+                  {document.report.invoices.length === 0 ? (
+                    <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                      No Corporate / HMO invoices matched the selected statement period.
+                    </p>
+                  ) : (
+                    <table className="w-full text-left border-collapse border border-slate-200 text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                          <th className="py-2 px-3 font-bold">Invoice #</th>
+                          <th className="py-2 px-3 font-bold">Date</th>
+                          <th className="py-2 px-3 font-bold">Enrollee / Patient</th>
+                          <th className="py-2 px-3 font-bold">Services Rendered</th>
+                          <th className="py-2 px-3 text-right font-bold">Total</th>
+                          <th className="py-2 px-3 text-right font-bold">Settled</th>
+                          <th className="py-2 px-3 text-right font-bold">Balance</th>
+                          <th className="py-2 px-3 font-bold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {document.report.invoices.map((inv) => {
+                          const servicesText =
+                            inv.items && inv.items.length > 0
+                              ? inv.items.map((it) => it.description).join(', ')
+                              : inv.notes || 'Clinical Services';
+                          return (
+                            <tr key={inv.id}>
+                              <td className="py-2 px-3 font-mono font-semibold text-[#050038] whitespace-nowrap">
+                                {inv.invoice_number}
+                              </td>
+                              <td className="py-2 px-3 font-mono text-slate-600 whitespace-nowrap">
+                                {formatDateOnly(inv.created_at)}
+                              </td>
+                              <td className="py-2 px-3">
+                                <p className="font-semibold text-[#050038]">
+                                  {inv.patient_name || 'Patient'}
+                                </p>
+                                <p className="font-mono text-[10px] text-slate-500">
+                                  {inv.patient_hospital_number || '—'}
+                                  {!document.report.provider_filter && inv.hmo_provider
+                                    ? ` · ${inv.hmo_provider}`
+                                    : ''}
+                                </p>
+                              </td>
+                              <td className="py-2 px-3 text-slate-700 max-w-[200px]">
+                                {servicesText}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums">
+                                {fmtMoney(inv.total_amount)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700">
+                                {fmtMoney(inv.amount_paid)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold tabular-nums text-[#050038]">
+                                {fmtMoney(inv.balance_due)}
+                              </td>
+                              <td className="py-2 px-3 font-semibold whitespace-nowrap">
+                                {inv.status}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-slate-50 border-t-2 border-slate-300 font-bold text-[#050038]">
+                          <td colSpan={4} className="py-2.5 px-3 text-right uppercase text-[11px]">
+                            Statement Totals
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {fmtMoney(document.report.total_billed)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700">
+                            {fmtMoney(document.report.total_settled)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#4262FF]">
+                            {fmtMoney(document.report.outstanding_balance)}
+                          </td>
+                          <td />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  )}
+                </div>
+
+                <footer className="grid grid-cols-2 gap-8 pt-8 border-t border-slate-200 text-xs">
+                  <div>
+                    <div className="h-10 border-b border-dashed border-slate-400" />
+                    <p className="mt-1.5 font-semibold text-[#050038]">
+                      Clinic Billing / Accounts Manager
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Prepared by {clinicName} · {emergencyPhone}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <div className="h-10 border-b border-dashed border-slate-400" />
+                    <p className="mt-1.5 font-semibold text-[#050038]">
+                      HMO Claims Verifier / Corporate Approval
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Remittance &amp; Authorization Sign-Off
                     </p>
                   </div>
                 </footer>

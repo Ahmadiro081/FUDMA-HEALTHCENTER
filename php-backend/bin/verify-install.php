@@ -97,16 +97,17 @@ $requiredTables = [
     'beds',
     'admissions',
     'ward_rounds',
+    'pharmacy_stock_adjustments',
 ];
 
 if ($pdo instanceof PDO) {
     $existingTables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     $missingTables = array_values(array_diff($requiredTables, $existingTables));
     $record(
-        'Database Schema Tables (25 required)',
+        'Database Schema Tables (26 required)',
         count($missingTables) === 0,
         count($missingTables) === 0
-            ? 'All 25 tables present'
+            ? 'All 26 tables present'
             : 'Missing tables: ' . implode(', ', $missingTables) . ' — import database/schema.sql'
     );
 

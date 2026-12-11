@@ -19,6 +19,7 @@ import type {
   AppointmentStatus,
   AuthUser,
   BillingSummary,
+  HmoClaimsReport,
   InvoiceItem,
   InvoiceItemCategory,
   InvoiceRecord,
@@ -27,9 +28,11 @@ import type {
   PaymentMethod,
   PaymentRecord,
   PendingBillingCharge,
+  PharmacyStockAdjustment,
   PrescriptionStatus,
   ServiceTariff,
   ShiftClosingReport,
+  StockAdjustmentType,
   UserRole,
   WardAdmission,
   WardRoundNote,
@@ -1756,6 +1759,116 @@ async function startServer(): Promise<void> {
     res.json({ medication: med });
   });
 
+  app.get('/api/pharmacy/adjustments', requireAuth, requireRole('pharmacy', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const list = (db.pharmacy_stock_adjustments || [])
+      .map((adj) => {
+        const med = db.medications.find((m) => m.id === adj.medication_id);
+        const actor = db.users.find((u) => u.id === adj.recorded_by);
+        return {
+          ...adj,
+          medication_name: adj.medication_name || med?.name || 'Medication',
+          medication_sku: adj.medication_sku || med?.sku || '',
+          recorded_by_name: adj.recorded_by_name || actor?.full_name || 'Pharmacist',
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    res.json({ adjustments: list });
+  });
+
+  app.post('/api/pharmacy/medications/:id/adjust', requireAuth, requireRole('pharmacy', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const med = db.medications.find((m) => m.id === req.params.id);
+    if (!med) {
+      res.status(404).json({ error: 'Medication not found.' });
+      return;
+    }
+
+    const { adjustment_type, quantity, direction, batch_number, expiry_date, reason } = req.body ?? {};
+    const ALLOWED_TYPES: StockAdjustmentType[] = [
+      'Restock',
+      'Expired Disposal',
+      'Damaged',
+      'Audit Correction',
+    ];
+    if (!ALLOWED_TYPES.includes(adjustment_type)) {
+      res.status(400).json({ error: 'Invalid stock adjustment type.' });
+      return;
+    }
+    const qty = Math.floor(Number(quantity));
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 100000) {
+      res.status(400).json({ error: 'Adjustment quantity must be a positive whole number.' });
+      return;
+    }
+    const cleanReason = String(reason || '').trim().slice(0, 500);
+    if (cleanReason.length < 3) {
+      res.status(400).json({ error: 'Please enter a brief audit reason for this stock adjustment.' });
+      return;
+    }
+
+    let delta = qty;
+    if (adjustment_type === 'Expired Disposal' || adjustment_type === 'Damaged') {
+      delta = -qty;
+    } else if (adjustment_type === 'Audit Correction') {
+      delta = direction === 'out' ? -qty : qty;
+    }
+
+    const prevStock = med.stock_quantity;
+    const nextStock = prevStock + delta;
+    if (nextStock < 0) {
+      res.status(400).json({
+        error: `Cannot deduct ${qty} ${med.unit_label} — only ${prevStock} currently in stock.`,
+      });
+      return;
+    }
+
+    const cleanBatch = batch_number ? String(batch_number).trim().slice(0, 80) : null;
+    const cleanExpiry =
+      expiry_date && isValidCalendarDate(String(expiry_date).trim())
+        ? String(expiry_date).trim()
+        : null;
+
+    const now = new Date().toISOString();
+    med.stock_quantity = nextStock;
+    if (cleanExpiry && adjustment_type === 'Restock') {
+      med.expiry_date = cleanExpiry;
+    }
+    med.updated_at = now;
+
+    const adjustment: PharmacyStockAdjustment = {
+      id: crypto.randomUUID(),
+      medication_id: med.id,
+      medication_name: med.name,
+      medication_sku: med.sku,
+      adjustment_type,
+      quantity_delta: delta,
+      previous_stock: prevStock,
+      new_stock: nextStock,
+      batch_number: cleanBatch,
+      expiry_date: cleanExpiry || med.expiry_date || null,
+      reason: cleanReason,
+      recorded_by: user.id,
+      recorded_by_name: user.full_name,
+      created_at: now,
+    };
+
+    if (!Array.isArray(db.pharmacy_stock_adjustments)) db.pharmacy_stock_adjustments = [];
+    db.pharmacy_stock_adjustments.unshift(adjustment);
+
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'STOCK_ADJUSTED',
+      entity_type: 'medication',
+      entity_id: med.sku,
+      details: `${adjustment_type}: ${delta > 0 ? `+${delta}` : delta} ${med.unit_label} (${prevStock} -> ${nextStock}). ${cleanReason}`,
+    });
+    saveDb(db);
+    res.status(201).json({ medication: med, adjustment });
+  });
+
   app.get('/api/pharmacy/prescriptions', requireAuth, requireRole('pharmacy', 'doctor', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const enriched = db.prescriptions.map((rx) => {
@@ -2657,6 +2770,93 @@ async function startServer(): Promise<void> {
       grand_total: Math.round((cashTotal + posTotal + transferTotal + hmoTotal) * 100) / 100,
       cashiers: Array.from(cashierMap.values()).sort((a, b) => b.grand_total - a.grand_total),
       receipts: matchingPayments,
+    };
+
+    res.json({ report });
+  });
+
+  app.get('/api/billing/hmo-claims', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const providerFilter = String(req.query.provider || '').trim();
+    const rawFrom = String(req.query.from || '').trim();
+    const rawTo = String(req.query.to || '').trim();
+    const fromDate = VALID_DATE_REGEX.test(rawFrom) ? rawFrom : null;
+    const toDate = VALID_DATE_REGEX.test(rawTo) ? rawTo : null;
+
+    const allHmoInvoices = db.invoices
+      .filter((inv) => inv.status !== 'Voided' && inv.billing_type === 'Corporate / HMO')
+      .filter((inv) => {
+        const d = inv.created_at.slice(0, 10);
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+        return true;
+      })
+      .map((inv) => buildInvoiceRecord(db, inv))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const providerMap = new Map<
+      string,
+      {
+        provider_name: string;
+        invoice_count: number;
+        unpaid_count: number;
+        settled_count: number;
+        total_billed: number;
+        total_settled: number;
+        outstanding_balance: number;
+      }
+    >();
+
+    for (const inv of allHmoInvoices) {
+      const pname = (inv.hmo_provider || '').trim() || 'Unspecified HMO / Corporate';
+      const entry = providerMap.get(pname) || {
+        provider_name: pname,
+        invoice_count: 0,
+        unpaid_count: 0,
+        settled_count: 0,
+        total_billed: 0,
+        total_settled: 0,
+        outstanding_balance: 0,
+      };
+      entry.invoice_count += 1;
+      if (inv.status === 'Paid') entry.settled_count += 1;
+      else entry.unpaid_count += 1;
+      entry.total_billed = Math.round((entry.total_billed + inv.total_amount) * 100) / 100;
+      entry.total_settled = Math.round((entry.total_settled + inv.amount_paid) * 100) / 100;
+      entry.outstanding_balance = Math.round((entry.outstanding_balance + inv.balance_due) * 100) / 100;
+      providerMap.set(pname, entry);
+    }
+
+    const filteredInvoices = providerFilter
+      ? allHmoInvoices.filter(
+          (inv) =>
+            ((inv.hmo_provider || '').trim() || 'Unspecified HMO / Corporate').toLowerCase() ===
+            providerFilter.toLowerCase()
+        )
+      : allHmoInvoices;
+
+    const total_billed = Math.round(
+      filteredInvoices.reduce((acc, i) => acc + i.total_amount, 0) * 100
+    ) / 100;
+    const total_settled = Math.round(
+      filteredInvoices.reduce((acc, i) => acc + i.amount_paid, 0) * 100
+    ) / 100;
+    const outstanding_balance = Math.round(
+      filteredInvoices.reduce((acc, i) => acc + i.balance_due, 0) * 100
+    ) / 100;
+
+    const report: HmoClaimsReport = {
+      from_date: fromDate,
+      to_date: toDate,
+      provider_filter: providerFilter || null,
+      total_billed,
+      total_settled,
+      outstanding_balance,
+      invoice_count: filteredInvoices.length,
+      providers: Array.from(providerMap.values()).sort(
+        (a, b) => b.outstanding_balance - a.outstanding_balance
+      ),
+      invoices: filteredInvoices,
     };
 
     res.json({ report });
@@ -3796,6 +3996,7 @@ async function startServer(): Promise<void> {
         prescriptions: db.prescriptions,
         prescription_items: db.prescription_items,
         pharmacy_dispensing: db.pharmacy_dispensing,
+        pharmacy_stock_adjustments: db.pharmacy_stock_adjustments || [],
         service_tariffs: db.service_tariffs,
         billing_charge_queue: db.billing_charge_queue,
         invoices: db.invoices,

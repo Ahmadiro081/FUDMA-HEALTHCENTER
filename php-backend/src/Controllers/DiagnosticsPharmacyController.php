@@ -241,6 +241,135 @@ final class DiagnosticsPharmacyController
         Http::json(200, ['ok' => true]);
     }
 
+    public static function listStockAdjustments(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['pharmacy', 'admin', 'super_admin']);
+
+        $stmt = $pdo->query(
+            'SELECT a.*, m.name AS medication_name, u.full_name AS recorded_by_name
+             FROM pharmacy_stock_adjustments a
+             INNER JOIN medications m ON m.id = a.medication_id
+             INNER JOIN users u ON u.id = a.recorded_by
+             ORDER BY a.created_at DESC
+             LIMIT 250'
+        );
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            $r['quantity_delta'] = (int) $r['quantity_delta'];
+            $r['previous_stock'] = (int) $r['previous_stock'];
+            $r['new_stock'] = (int) $r['new_stock'];
+        }
+        unset($r);
+        Http::json(200, ['adjustments' => $rows]);
+    }
+
+    public static function adjustMedicationStock(PDO $pdo, string $medId): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['pharmacy', 'admin', 'super_admin']);
+
+        $body = Http::jsonBody();
+        $allowedTypes = ['Restock', 'Expired Disposal', 'Damaged', 'Audit Correction'];
+        $type = Http::cleanString($body['adjustment_type'] ?? '', 40);
+        if (!in_array($type, $allowedTypes, true)) {
+            Http::error(400, 'Invalid stock adjustment type.');
+        }
+
+        $qty = (int) ($body['quantity'] ?? 0);
+        if ($qty <= 0 || $qty > 100000) {
+            Http::error(400, 'Adjustment quantity must be a positive whole number.');
+        }
+
+        $reason = Http::cleanString($body['reason'] ?? '', 500);
+        if (strlen($reason) < 3) {
+            Http::error(400, 'Please enter a brief audit reason for this stock adjustment.');
+        }
+
+        $direction = Http::cleanString($body['direction'] ?? 'in', 10);
+        $delta = $qty;
+        if ($type === 'Expired Disposal' || $type === 'Damaged') {
+            $delta = -$qty;
+        } elseif ($type === 'Audit Correction') {
+            $delta = $direction === 'out' ? -$qty : $qty;
+        }
+
+        $batchNumber = Http::cleanString($body['batch_number'] ?? '', 80) ?: null;
+        $expiryRaw = Http::cleanString($body['expiry_date'] ?? '', 20);
+        $expiryDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiryRaw) ? $expiryRaw : null;
+
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare('SELECT * FROM medications WHERE id = ? FOR UPDATE');
+            $stmt->execute([$medId]);
+            $med = $stmt->fetch();
+            if (!$med) {
+                $pdo->rollBack();
+                Http::error(404, 'Medication not found.');
+            }
+
+            $prevStock = (int) $med['stock_quantity'];
+            $nextStock = $prevStock + $delta;
+            if ($nextStock < 0) {
+                $pdo->rollBack();
+                Http::error(400, "Cannot deduct {$qty} units — only {$prevStock} currently in stock.");
+            }
+
+            $newExpiry = ($expiryDate !== null && $type === 'Restock') ? $expiryDate : ($med['expiry_date'] ?? null);
+            $upd = $pdo->prepare('UPDATE medications SET stock_quantity = ?, expiry_date = ? WHERE id = ?');
+            $upd->execute([$nextStock, $newExpiry, $medId]);
+
+            $adjId = Http::uuid();
+            $ins = $pdo->prepare(
+                'INSERT INTO pharmacy_stock_adjustments
+                 (id, medication_id, adjustment_type, quantity_delta, previous_stock, new_stock, batch_number, expiry_date, reason, recorded_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $ins->execute([
+                $adjId,
+                $medId,
+                $type,
+                $delta,
+                $prevStock,
+                $nextStock,
+                $batchNumber,
+                $expiryDate ?: ($med['expiry_date'] ?? null),
+                $reason,
+                $user['id'],
+            ]);
+
+            $sign = $delta > 0 ? "+{$delta}" : (string) $delta;
+            Auth::logActivity($pdo, $user, 'STOCK_ADJUSTED', 'medication', $medId, "{$type}: {$sign} ({$prevStock} -> {$nextStock}). {$reason}");
+            $pdo->commit();
+
+            $med['stock_quantity'] = $nextStock;
+            $med['expiry_date'] = $newExpiry;
+            Http::json(201, [
+                'medication' => $med,
+                'adjustment' => [
+                    'id'               => $adjId,
+                    'medication_id'    => $medId,
+                    'medication_name'  => $med['name'],
+                    'adjustment_type'  => $type,
+                    'quantity_delta'   => $delta,
+                    'previous_stock'   => $prevStock,
+                    'new_stock'        => $nextStock,
+                    'batch_number'     => $batchNumber,
+                    'expiry_date'      => $expiryDate ?: ($med['expiry_date'] ?? null),
+                    'reason'           => $reason,
+                    'recorded_by'      => $user['id'],
+                    'recorded_by_name' => $user['full_name'],
+                    'created_at'       => date('Y-m-d H:i:s'),
+                ],
+            ]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Http::error(500, 'Unable to record stock adjustment.');
+        }
+    }
+
     public static function listPrescriptions(PDO $pdo): void
     {
         Auth::requireAuth($pdo);

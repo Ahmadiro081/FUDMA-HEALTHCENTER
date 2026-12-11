@@ -14,6 +14,7 @@ import type {
   CreatePatientPayload,
   Department,
   DoctorRecord,
+  HmoClaimsReport,
   InvoiceItemCategory,
   InvoiceRecord,
   LaboratoryRequest,
@@ -26,11 +27,13 @@ import type {
   PaymentMethod,
   PaymentRecord,
   PendingBillingCharge,
+  PharmacyStockAdjustment,
   Prescription,
   ServiceTariff,
   SetupStatusResponse,
   ShiftClosingReport,
   StaffAccountSummary,
+  StockAdjustmentType,
   SystemSettings,
   UpdatePatientPayload,
   UserRole,
@@ -230,6 +233,14 @@ export const api = {
       request<{ report: ShiftClosingReport }>(
         `/api/billing/shift-report${date ? `?date=${encodeURIComponent(date)}` : ''}`
       ),
+    hmoClaims: (params?: { provider?: string; from?: string; to?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.provider) qs.set('provider', params.provider);
+      if (params?.from) qs.set('from', params.from);
+      if (params?.to) qs.set('to', params.to);
+      const q = qs.toString();
+      return request<{ report: HmoClaimsReport }>(`/api/billing/hmo-claims${q ? `?${q}` : ''}`);
+    },
   },
   wards: {
     overview: () => request<WardsOverviewResponse>('/api/wards'),
@@ -351,6 +362,26 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
+    adjustments: () =>
+      request<{ adjustments: PharmacyStockAdjustment[] }>('/api/pharmacy/adjustments'),
+    adjustStock: (
+      medicationId: string,
+      payload: {
+        adjustment_type: StockAdjustmentType;
+        quantity: number;
+        direction?: 'in' | 'out';
+        batch_number?: string;
+        expiry_date?: string;
+        reason: string;
+      }
+    ) =>
+      request<{ medication: Medication; adjustment: PharmacyStockAdjustment }>(
+        `/api/pharmacy/medications/${encodeURIComponent(medicationId)}/adjust`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      ),
   },
   notifications: {
     list: () => request<{ notifications: AppNotification[] }>('/api/notifications'),

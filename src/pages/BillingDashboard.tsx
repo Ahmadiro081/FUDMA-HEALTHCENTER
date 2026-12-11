@@ -44,6 +44,7 @@ import {
 import type {
   Appointment,
   BillingSummary,
+  HmoClaimsReport,
   InvoiceItemCategory,
   InvoiceRecord,
   InvoiceStatus,
@@ -124,6 +125,14 @@ export function BillingDashboard() {
   const [shiftReport, setShiftReport] = useState<ShiftClosingReport | null>(null);
   const [loadingShift, setLoadingShift] = useState(false);
 
+  // HMO & Corporate Claims state
+  const [hmoReport, setHmoReport] = useState<HmoClaimsReport | null>(null);
+  const [loadingHmo, setLoadingHmo] = useState(false);
+  const [hmoProviderFilter, setHmoProviderFilter] = useState('');
+  const [hmoFromDate, setHmoFromDate] = useState('');
+  const [hmoToDate, setHmoToDate] = useState('');
+  const [hmoStatusFilter, setHmoStatusFilter] = useState<'all' | 'unpaid' | 'settled'>('all');
+
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | InvoiceStatus>('all');
@@ -202,6 +211,25 @@ export function BillingDashboard() {
     }
   }, [showToast]);
 
+  const loadHmoClaims = useCallback(
+    async (opts?: { provider?: string; from?: string; to?: string }) => {
+      setLoadingHmo(true);
+      try {
+        const res = await api.billing.hmoClaims({
+          provider: (opts?.provider ?? hmoProviderFilter) || undefined,
+          from: (opts?.from ?? hmoFromDate) || undefined,
+          to: (opts?.to ?? hmoToDate) || undefined,
+        });
+        setHmoReport(res.report);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Unable to load HMO claims report', 'error');
+      } finally {
+        setLoadingHmo(false);
+      }
+    },
+    [hmoProviderFilter, hmoFromDate, hmoToDate, showToast]
+  );
+
   useEffect(() => {
     void loadBillingData();
   }, [loadBillingData]);
@@ -210,10 +238,68 @@ export function BillingDashboard() {
     void loadShiftReport(shiftDate);
   }, [shiftDate, loadShiftReport]);
 
+  useEffect(() => {
+    void loadHmoClaims();
+  }, [loadHmoClaims]);
+
   const openUnpaidCount = useMemo(
     () => invoices.filter((inv) => inv.status === 'Unpaid' || inv.status === 'Partially Paid').length,
     [invoices]
   );
+
+  const unpaidHmoCount = useMemo(
+    () =>
+      invoices.filter(
+        (inv) =>
+          inv.billing_type === 'Corporate / HMO' &&
+          (inv.status === 'Unpaid' || inv.status === 'Partially Paid')
+      ).length,
+    [invoices]
+  );
+
+  const availableHmoProviders = useMemo(() => {
+    const names = new Set<string>();
+    for (const inv of invoices) {
+      if (inv.billing_type === 'Corporate / HMO' && inv.status !== 'Voided') {
+        names.add(inv.hmo_provider?.trim() || 'Unspecified Corporate / HMO');
+      }
+    }
+    if (hmoReport) {
+      for (const p of hmoReport.providers) {
+        names.add(p.provider_name);
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [invoices, hmoReport]);
+
+  const filteredHmoInvoices = useMemo(() => {
+    if (!hmoReport) return [];
+    return hmoReport.invoices.filter((inv) => {
+      if (hmoStatusFilter === 'unpaid') {
+        return inv.status === 'Unpaid' || inv.status === 'Partially Paid';
+      }
+      if (hmoStatusFilter === 'settled') {
+        return inv.status === 'Paid';
+      }
+      return true;
+    });
+  }, [hmoReport, hmoStatusFilter]);
+
+  const printableHmoReport = useMemo<HmoClaimsReport | null>(() => {
+    if (!hmoReport) return null;
+    if (hmoStatusFilter === 'all') return hmoReport;
+    const totalBilled = filteredHmoInvoices.reduce((sum, inv) => sum + inv.total_amount, 0);
+    const totalSettled = filteredHmoInvoices.reduce((sum, inv) => sum + inv.amount_paid, 0);
+    const outstanding = filteredHmoInvoices.reduce((sum, inv) => sum + inv.balance_due, 0);
+    return {
+      ...hmoReport,
+      invoice_count: filteredHmoInvoices.length,
+      total_billed: totalBilled,
+      total_settled: totalSettled,
+      outstanding_balance: outstanding,
+      invoices: filteredHmoInvoices,
+    };
+  }, [hmoReport, hmoStatusFilter, filteredHmoInvoices]);
 
   const filteredInvoices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -348,7 +434,7 @@ export function BillingDashboard() {
         'success',
         `Total payable: ${formatNaira(res.invoice.total_amount)}`
       );
-      await loadBillingData();
+      await Promise.all([loadBillingData(), loadHmoClaims()]);
       setActiveTab('invoices');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to convert pending charges', 'error');
@@ -423,7 +509,7 @@ export function BillingDashboard() {
           unit_price: 15000,
         },
       ]);
-      await loadBillingData();
+      await Promise.all([loadBillingData(), loadHmoClaims()]);
       setActiveTab('invoices');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to create invoice', 'error');
@@ -463,7 +549,7 @@ export function BillingDashboard() {
         `${formatNaira(res.payment.amount)} received via ${res.payment.payment_method}.`
       );
       setPayingInvoice(null);
-      await loadBillingData();
+      await Promise.all([loadBillingData(), loadHmoClaims()]);
       setPrintDoc({ type: 'invoice', invoice: res.invoice });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to record payment', 'error');
@@ -481,7 +567,7 @@ export function BillingDashboard() {
       showToast(`Invoice ${voidingInvoice.invoice_number} voided`, 'info');
       setVoidingInvoice(null);
       setVoidReason('');
-      await loadBillingData();
+      await Promise.all([loadBillingData(), loadHmoClaims()]);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to void invoice', 'error');
     } finally {
@@ -533,6 +619,53 @@ export function BillingDashboard() {
     showToast('Billing report exported to CSV', 'success');
   };
 
+  const handleExportHmoCsv = () => {
+    if (!filteredHmoInvoices.length) {
+      showToast('No HMO claims available to export for this filter.', 'info');
+      return;
+    }
+    const headers = [
+      'Invoice Number',
+      'Date',
+      'HMO / Corporate Provider',
+      'Patient Name',
+      'Hospital No',
+      'Services Summary',
+      `Total Billed (${currencyCode})`,
+      `Settled (${currencyCode})`,
+      `Balance Due (${currencyCode})`,
+      'Status',
+    ];
+    const rows = filteredHmoInvoices.map((inv) => [
+      inv.invoice_number,
+      inv.created_at.slice(0, 10),
+      inv.hmo_provider || 'Unspecified Corporate / HMO',
+      inv.patient_name || '',
+      inv.patient_hospital_number || '',
+      inv.items && inv.items.length > 0
+        ? inv.items.map((it) => it.description).join('; ')
+        : inv.notes || '',
+      inv.total_amount.toFixed(2),
+      inv.amount_paid.toFixed(2),
+      inv.balance_due.toFixed(2),
+      inv.status,
+    ]);
+    const csvContent =
+      '\uFEFF' +
+      [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = window.document.createElement('a');
+    const slug = (hmoProviderFilter || 'all-hmo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    link.href = url;
+    link.download = `medcore-hmo-claims-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+    window.document.body.appendChild(link);
+    link.click();
+    window.document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('HMO claim schedule exported to CSV', 'success');
+  };
+
   const navItems: SidebarNavItem[] = [
     {
       id: 'invoices',
@@ -546,6 +679,12 @@ export function BillingDashboard() {
       icon: <Inbox className="w-4 h-4" />,
       badgeCount: pendingCharges.length,
     },
+    {
+      id: 'hmo_claims',
+      label: 'HMO & Corporate Claims',
+      icon: <Building2 className="w-4 h-4" />,
+      badgeCount: unpaidHmoCount,
+    },
     { id: 'create', label: 'New Invoice', icon: <FilePlus2 className="w-4 h-4" /> },
     { id: 'receipts', label: 'Payment Receipts', icon: <Banknote className="w-4 h-4" /> },
     { id: 'reports', label: 'Revenue & Shift Close', icon: <BarChart3 className="w-4 h-4" /> },
@@ -554,6 +693,7 @@ export function BillingDashboard() {
   const breadcrumbMap: Record<string, string> = {
     invoices: 'Invoices & Cashier Desk',
     pending: 'Pending Department Auto-Bills',
+    hmo_claims: 'HMO & Corporate Claims Statements',
     create: 'Create Patient Invoice',
     receipts: 'Official Payment Receipts Log',
     reports: 'Revenue Reports & End-of-Day Shift Closing',
@@ -1514,6 +1654,327 @@ export function BillingDashboard() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* TAB 6: HMO & CORPORATE CLAIMS */}
+          {activeTab === 'hmo_claims' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#4262FF]">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Corporate &amp; HMO Receivables</span>
+                    </div>
+                    <h2 className="font-display text-lg font-bold text-[#050038] mt-1">
+                      HMO Claim Schedules &amp; Monthly Billing Statements
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Group corporate and HMO invoices by provider, settle remitted claims, export CSV schedules, or print official A4 statements.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleExportHmoCsv}
+                      disabled={filteredHmoInvoices.length === 0}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#050038]/15 bg-white px-3.5 py-2 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export Claim CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!printableHmoReport}
+                      onClick={() => {
+                        if (printableHmoReport) {
+                          setPrintDoc({ type: 'hmo_statement', report: printableHmoReport });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#050038] px-4 py-2 text-xs font-bold text-white hover:bg-[#4262FF] transition-colors disabled:opacity-50"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print HMO Statement (A4)</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
+                  <div className="lg:col-span-2">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      HMO / Corporate Provider
+                    </label>
+                    <select
+                      value={hmoProviderFilter}
+                      onChange={(e) => setHmoProviderFilter(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#050038] focus:border-[#4262FF] focus:outline-none"
+                    >
+                      <option value="">All HMO &amp; Corporate Providers</option>
+                      {availableHmoProviders.map((prov) => (
+                        <option key={prov} value={prov}>
+                          {prov}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      From Date
+                    </label>
+                    <input
+                      type="date"
+                      value={hmoFromDate}
+                      onChange={(e) => setHmoFromDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-[#050038] focus:border-[#4262FF] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      To Date
+                    </label>
+                    <input
+                      type="date"
+                      value={hmoToDate}
+                      onChange={(e) => setHmoToDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono text-[#050038] focus:border-[#4262FF] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      Settlement Status
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={hmoStatusFilter}
+                        onChange={(e) =>
+                          setHmoStatusFilter(e.target.value as 'all' | 'unpaid' | 'settled')
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-[#050038] focus:border-[#4262FF] focus:outline-none"
+                      >
+                        <option value="all">All Claims</option>
+                        <option value="unpaid">Open / Unpaid</option>
+                        <option value="settled">Settled</option>
+                      </select>
+                      {(hmoProviderFilter || hmoFromDate || hmoToDate || hmoStatusFilter !== 'all') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHmoProviderFilter('');
+                            setHmoFromDate('');
+                            setHmoToDate('');
+                            setHmoStatusFilter('all');
+                          }}
+                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-600 hover:text-[#050038] whitespace-nowrap"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {loadingHmo && !hmoReport ? (
+                <LoadingSkeleton />
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <StatCard
+                      label="Total HMO Claims Billed"
+                      value={formatNaira(printableHmoReport?.total_billed ?? 0)}
+                      icon={<Receipt className="w-5 h-5" />}
+                      accent="blue"
+                    />
+                    <StatCard
+                      label="Settled by HMOs"
+                      value={formatNaira(printableHmoReport?.total_settled ?? 0)}
+                      icon={<CheckCircle2 className="w-5 h-5" />}
+                      accent="emerald"
+                    />
+                    <StatCard
+                      label="Outstanding HMO Receivables"
+                      value={formatNaira(printableHmoReport?.outstanding_balance ?? 0)}
+                      icon={<Building2 className="w-5 h-5" />}
+                      accent="amber"
+                    />
+                  </div>
+
+                  {hmoReport && hmoReport.providers.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          HMO / Corporate Account Breakdown ({hmoReport.providers.length})
+                        </h3>
+                        {hmoProviderFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setHmoProviderFilter('')}
+                            className="text-xs font-semibold text-[#4262FF] hover:underline"
+                          >
+                            Show All Providers
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {hmoReport.providers.map((prov) => {
+                          const isSelected = hmoProviderFilter === prov.provider_name;
+                          return (
+                            <button
+                              key={prov.provider_name}
+                              type="button"
+                              onClick={() =>
+                                setHmoProviderFilter(isSelected ? '' : prov.provider_name)
+                              }
+                              className={`text-left rounded-2xl border-[1.5px] p-4 transition-all ${
+                                isSelected
+                                  ? 'border-[#4262FF] bg-[#4262FF]/5 shadow-[0_8px_24px_rgba(66,98,255,0.12)]'
+                                  : 'border-[#050038]/10 bg-white hover:border-[#4262FF]/50 shadow-[0_4px_14px_rgba(5,0,56,0.03)]'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="text-sm font-bold text-[#050038]">
+                                    {prov.provider_name}
+                                  </p>
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {prov.invoice_count} claim{prov.invoice_count === 1 ? '' : 's'} ·{' '}
+                                    {prov.unpaid_count} open
+                                  </p>
+                                </div>
+                                <span
+                                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                    prov.outstanding_balance > 0
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                  }`}
+                                >
+                                  {prov.outstanding_balance > 0 ? 'Balance Due' : 'Cleared'}
+                                </span>
+                              </div>
+                              <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs">
+                                <div>
+                                  <p className="text-[10px] uppercase text-slate-400 font-semibold">
+                                    Billed
+                                  </p>
+                                  <p className="font-mono font-bold text-[#050038] tabular-nums">
+                                    {formatNairaCompact(prov.total_billed)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] uppercase text-slate-400 font-semibold">
+                                    Settled
+                                  </p>
+                                  <p className="font-mono font-bold text-emerald-700 tabular-nums">
+                                    {formatNairaCompact(prov.total_settled)}
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-[10px] uppercase text-slate-400 font-semibold">
+                                    Due
+                                  </p>
+                                  <p className="font-mono font-bold text-[#4262FF] tabular-nums">
+                                    {formatNairaCompact(prov.outstanding_balance)}
+                                  </p>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {filteredHmoInvoices.length === 0 ? (
+                    <EmptyState
+                      icon={<Building2 className="w-5 h-5" />}
+                      title="No Corporate or HMO claims found"
+                      description="Create an invoice billed under Corporate / HMO or adjust the date and provider filters."
+                    />
+                  ) : (
+                    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
+                      <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-[#050038]">
+                          HMO Claim Invoices ({filteredHmoInvoices.length})
+                        </h3>
+                        <span className="text-xs font-mono text-slate-500">
+                          {hmoProviderFilter || 'All Providers'}
+                        </span>
+                      </div>
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                            <th className="py-3 px-4">Invoice #</th>
+                            <th className="py-3 px-4">Date</th>
+                            <th className="py-3 px-4">Patient / Enrollee</th>
+                            <th className="py-3 px-4">HMO Provider</th>
+                            <th className="py-3 px-4 text-right">Total</th>
+                            <th className="py-3 px-4 text-right">Settled</th>
+                            <th className="py-3 px-4 text-right">Balance</th>
+                            <th className="py-3 px-4">Status</th>
+                            <th className="py-3 px-4 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-sm">
+                          {filteredHmoInvoices.map((inv) => (
+                            <tr key={inv.id} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-4 font-mono text-xs font-bold text-[#050038] whitespace-nowrap">
+                                {inv.invoice_number}
+                              </td>
+                              <td className="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
+                                {inv.created_at.slice(0, 10)}
+                              </td>
+                              <td className="py-3 px-4">
+                                <p className="font-semibold text-[#050038]">{inv.patient_name}</p>
+                                <p className="text-xs font-mono text-slate-500">
+                                  {inv.patient_hospital_number}
+                                </p>
+                              </td>
+                              <td className="py-3 px-4 text-xs font-semibold text-slate-700">
+                                {inv.hmo_provider || 'Unspecified Corporate / HMO'}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono text-xs tabular-nums">
+                                {formatNaira(inv.total_amount)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono text-xs tabular-nums text-emerald-700 font-semibold">
+                                {formatNaira(inv.amount_paid)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono text-xs tabular-nums font-bold text-[#050038]">
+                                {formatNaira(inv.balance_due)}
+                              </td>
+                              <td className="py-3 px-4">
+                                <StatusBadge status={inv.status} />
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPrintDoc({ type: 'invoice', invoice: inv })}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    <span>Invoice</span>
+                                  </button>
+                                  {inv.balance_due > 0 && inv.status !== 'Voided' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openPaymentModal(inv)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                    >
+                                      <CreditCard className="w-3.5 h-3.5" />
+                                      <span>Settle Claim</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>

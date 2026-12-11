@@ -761,4 +761,100 @@ final class BillingController
             ],
         ]);
     }
+
+    public static function hmoClaims(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['billing', 'admin', 'super_admin']);
+
+        $providerFilter = trim((string) ($_GET['provider'] ?? ''));
+        $rawFrom = trim((string) ($_GET['from'] ?? ''));
+        $rawTo = trim((string) ($_GET['to'] ?? ''));
+        $fromDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawFrom) ? $rawFrom : null;
+        $toDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawTo) ? $rawTo : null;
+
+        $where = ["i.status <> 'Voided'", "i.billing_type = 'Corporate / HMO'"];
+        $params = [];
+        if ($fromDate !== null) {
+            $where[] = 'DATE(i.created_at) >= ?';
+            $params[] = $fromDate;
+        }
+        if ($toDate !== null) {
+            $where[] = 'DATE(i.created_at) <= ?';
+            $params[] = $toDate;
+        }
+
+        $sql = 'SELECT i.*, p.full_name AS patient_name, p.hospital_number AS patient_hospital_number,
+                       p.patient_category, p.member_id AS patient_member_id, u.full_name AS created_by_name
+                FROM invoices i
+                INNER JOIN patients p ON p.id = i.patient_id
+                INNER JOIN users u ON u.id = i.created_by
+                WHERE ' . implode(' AND ', $where) . '
+                ORDER BY i.created_at DESC
+                LIMIT 500';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $allInvoices = [];
+        $providerMap = [];
+        foreach ($rows as $row) {
+            $inv = self::hydrateInvoice($pdo, $row);
+            $allInvoices[] = $inv;
+            $pname = trim((string) ($inv['hmo_provider'] ?? '')) ?: 'Unspecified HMO / Corporate';
+            if (!isset($providerMap[$pname])) {
+                $providerMap[$pname] = [
+                    'provider_name'       => $pname,
+                    'invoice_count'       => 0,
+                    'unpaid_count'        => 0,
+                    'settled_count'       => 0,
+                    'total_billed'        => 0.0,
+                    'total_settled'       => 0.0,
+                    'outstanding_balance' => 0.0,
+                ];
+            }
+            $providerMap[$pname]['invoice_count']++;
+            if ($inv['status'] === 'Paid') {
+                $providerMap[$pname]['settled_count']++;
+            } else {
+                $providerMap[$pname]['unpaid_count']++;
+            }
+            $providerMap[$pname]['total_billed'] = round($providerMap[$pname]['total_billed'] + (float) $inv['total_amount'], 2);
+            $providerMap[$pname]['total_settled'] = round($providerMap[$pname]['total_settled'] + (float) $inv['amount_paid'], 2);
+            $providerMap[$pname]['outstanding_balance'] = round($providerMap[$pname]['outstanding_balance'] + (float) $inv['balance_due'], 2);
+        }
+
+        $filtered = $providerFilter !== ''
+            ? array_values(array_filter(
+                $allInvoices,
+                static fn (array $inv): bool => strtolower(trim((string) ($inv['hmo_provider'] ?? '')) ?: 'Unspecified HMO / Corporate') === strtolower($providerFilter)
+            ))
+            : $allInvoices;
+
+        $totalBilled = 0.0;
+        $totalSettled = 0.0;
+        $outstanding = 0.0;
+        foreach ($filtered as $inv) {
+            $totalBilled = round($totalBilled + (float) $inv['total_amount'], 2);
+            $totalSettled = round($totalSettled + (float) $inv['amount_paid'], 2);
+            $outstanding = round($outstanding + (float) $inv['balance_due'], 2);
+        }
+
+        $providers = array_values($providerMap);
+        usort($providers, static fn (array $a, array $b): int => $b['outstanding_balance'] <=> $a['outstanding_balance']);
+
+        Http::json(200, [
+            'report' => [
+                'from_date'           => $fromDate,
+                'to_date'             => $toDate,
+                'provider_filter'     => $providerFilter !== '' ? $providerFilter : null,
+                'total_billed'        => $totalBilled,
+                'total_settled'       => $totalSettled,
+                'outstanding_balance' => $outstanding,
+                'invoice_count'       => count($filtered),
+                'providers'           => $providers,
+                'invoices'            => $filtered,
+            ],
+        ]);
+    }
 }

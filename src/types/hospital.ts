@@ -734,3 +734,49 @@ export interface PatientMedicalFolder {
   admissions: WardAdmission[];
   invoices: InvoiceRecord[];
 }
+
+export interface HmoProviderSummary {
+  provider_name: string;
+  invoice_count: number;
+  unpaid_count: number;
+  settled_count: number;
+  total_billed: number;
+  total_settled: number;
+  outstanding_balance: number;
+}
+
+export interface HmoClaimsReport {
+  from_date: string | null;
+  to_date: string | null;
+  provider_filter: string | null;
+  total_billed: number;
+  total_settled: number;
+  outstanding_balance: number;
+  invoice_count: number;
+  providers: HmoProviderSummary[];
+  invoices: InvoiceRecord[];
+}
+
+export type StockAdjustmentType =
+  | 'Restock'
+  | 'Expired Disposal'
+  | 'Damaged'
+  | 'Audit Correction';
+
+export interface PharmacyStockAdjustment {
+  id: string;
+  medication_id: string;
+  medication_name?: string;
+  medication_sku?: string;
+  adjustment_type: StockAdjustmentType;
+  quantity_delta: number;
+  previous_stock: number;
+  new_stock: number;
+  batch_number: string | null;
+  expiry_date: string | null;
+  reason: string;
+  recorded_by: string;
+  recorded_by_name?: string;
+  created_at: string;
+}
+
