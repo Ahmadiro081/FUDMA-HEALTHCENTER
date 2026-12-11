@@ -8,12 +8,14 @@ import {
   Calendar,
   DatabaseBackup,
   FileText,
+  ImagePlus,
   KeyRound,
   LayoutDashboard,
   Receipt,
   Settings,
   ShieldCheck,
   Tags,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -36,6 +38,13 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import {
+  CLINIC_CURRENCIES,
+  formatClinicMoneyCompact,
+  isSafeClinicLogoUrl,
+  notifyClinicSettingsChanged,
+  useClinicSettings,
+} from '../lib/clinicBranding';
 import type {
   ActivityLog,
   AdminOverviewStats,
@@ -71,6 +80,8 @@ const TARIFF_CATEGORIES: InvoiceItemCategory[] = [
 export function AdminDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const clinicSettings = useClinicSettings();
+  const currencySymbol = clinicSettings.currency_symbol || '₦';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = user?.role === 'super_admin';
@@ -268,13 +279,63 @@ export function AdminDashboard() {
     }
   };
 
+  const handleLogoFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      showToast('Please upload a PNG, JPEG, or WEBP logo image (SVG is not allowed).', 'error');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      showToast('Image file is too large. Please pick an image under 4 MB.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 260;
+        let width = img.naturalWidth || maxSide;
+        let height = img.naturalHeight || maxSide;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+        const canvas = window.document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/png');
+        if (!isSafeClinicLogoUrl(compressed)) {
+          showToast('Logo is still too large after optimization. Please choose a simpler image.', 'error');
+          return;
+        }
+        setSettings((prev) => (prev ? { ...prev, logo_data_url: compressed } : prev));
+        showToast('Clinic logo ready — click Save Settings to apply everywhere.', 'info');
+      };
+      img.onerror = () => {
+        showToast('Unable to decode selected image file.', 'error');
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
     setSavingSettings(true);
     try {
-      await api.admin.updateSettings(settings);
-      showToast('System configuration saved', 'success');
+      const res = await api.admin.updateSettings(settings);
+      notifyClinicSettingsChanged(res.settings || settings);
+      showToast('Clinic branding & system configuration saved', 'success');
       await loadAdminData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save settings', 'error');
@@ -316,7 +377,10 @@ export function AdminDashboard() {
     }
     try {
       await api.billing.updateTariff(tariff.id, { unit_price: nextPrice });
-      showToast(`Updated ${tariff.name} price to ₦${nextPrice.toLocaleString('en-NG')}`, 'success');
+      showToast(
+        `Updated ${tariff.name} price to ${formatClinicMoneyCompact(nextPrice, currencySymbol)}`,
+        'success'
+      );
       await loadAdminData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to update tariff price', 'error');
@@ -577,14 +641,14 @@ export function AdminDashboard() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <StatCard
                     label="Total Revenue Collected"
-                    value={`₦${Math.round(stats.total_revenue || 0).toLocaleString('en-NG')}`}
+                    value={formatClinicMoneyCompact(stats.total_revenue || 0, currencySymbol)}
                     hint="All settled cash, POS, transfer & HMO receipts"
                     icon={<Wallet className="w-5 h-5" />}
                     accent="emerald"
                   />
                   <StatCard
                     label="Outstanding Receivables"
-                    value={`₦${Math.round(stats.outstanding_balance || 0).toLocaleString('en-NG')}`}
+                    value={formatClinicMoneyCompact(stats.outstanding_balance || 0, currencySymbol)}
                     hint={`${stats.pending_auto_bills ?? 0} pending department auto-bills`}
                     icon={<Receipt className="w-5 h-5" />}
                     accent="amber"
@@ -883,7 +947,9 @@ export function AdminDashboard() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <label className="text-xs font-semibold text-slate-700">Unit Price (₦):</label>
+                    <label className="text-xs font-semibold text-slate-700">
+                      Unit Price ({currencySymbol}):
+                    </label>
                     <input
                       type="number"
                       required
@@ -912,7 +978,7 @@ export function AdminDashboard() {
                       <th className="py-3 px-4">Code</th>
                       <th className="py-3 px-4">Service Name</th>
                       <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Unit Price (₦)</th>
+                      <th className="py-3 px-4">Unit Price ({currencySymbol})</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
@@ -1181,16 +1247,138 @@ export function AdminDashboard() {
           {activeTab === 'settings' && settings && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               <form onSubmit={handleSaveSettings} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
-                <h2 className="text-base font-bold text-[#050038]">Clinic Profile &amp; Scheduling Settings</h2>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic / Hospital Name</label>
+                  <h2 className="text-base font-bold text-[#050038]">
+                    Clinic Branding, Letterhead &amp; Currency Settings
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Customizes your login screen, navigation bar, billing currency, and every A4
+                    printed receipt, lab report, prescription, and discharge summary.
+                  </p>
+                </div>
+
+                {/* Clinic Logo Uploader */}
+                <div className="rounded-xl border border-slate-200 bg-[#FAFAFC] p-4">
+                  <label className="block text-xs font-semibold text-[#050038] mb-2">
+                    Clinic Logo (PNG, JPEG, or WEBP)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="h-16 w-16 rounded-xl border border-[#050038]/15 bg-white flex items-center justify-center overflow-hidden p-1.5 shrink-0">
+                      {isSafeClinicLogoUrl(settings.logo_data_url) ? (
+                        <img
+                          src={settings.logo_data_url!}
+                          alt="Clinic logo preview"
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <span className="font-mono text-[10px] text-slate-400 text-center leading-tight">
+                          No Logo
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#050038] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4262FF] transition-colors">
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>Upload Clinic Logo</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleLogoFileSelected}
+                          className="sr-only"
+                        />
+                      </label>
+                      {settings.logo_data_url && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSettings((s) => (s ? { ...s, logo_data_url: null } : s))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Clinic / Hospital Name *
+                  </label>
                   <input
                     type="text"
+                    required
                     value={settings.hospital_name}
-                    onChange={(e) => setSettings((s) => (s ? { ...s, hospital_name: e.target.value } : s))}
+                    onChange={(e) =>
+                      setSettings((s) => (s ? { ...s, hospital_name: e.target.value } : s))
+                    }
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Clinic Street Address (Shown on A4 Letterheads)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.clinic_address || ''}
+                    onChange={(e) =>
+                      setSettings((s) => (s ? { ...s, clinic_address: e.target.value } : s))
+                    }
+                    placeholder="14 Unity Crescent, Victoria Island, Lagos"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      License / Registration No. (RC / HEFAMAA)
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.registration_number || ''}
+                      onChange={(e) =>
+                        setSettings((s) =>
+                          s ? { ...s, registration_number: e.target.value } : s
+                        )
+                      }
+                      placeholder="RC-482910 · HEFAMAA-0912"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Billing &amp; Receipt Currency
+                    </label>
+                    <select
+                      value={settings.currency_code || 'NGN'}
+                      onChange={(e) => {
+                        const selected = CLINIC_CURRENCIES.find((c) => c.code === e.target.value);
+                        setSettings((s) =>
+                          s
+                            ? {
+                                ...s,
+                                currency_code: selected?.code || 'NGN',
+                                currency_symbol: selected?.symbol || '₦',
+                              }
+                            : s
+                        );
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium"
+                    >
+                      {CLINIC_CURRENCIES.map((cur) => (
+                        <option key={cur.code} value={cur.code}>
+                          {cur.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Reception &amp; Emergency Phone (Shown on Printed Receipts &amp; Reports)
@@ -1201,40 +1389,52 @@ export function AdminDashboard() {
                     onChange={(e) =>
                       setSettings((s) => (s ? { ...s, emergency_phone: e.target.value } : s))
                     }
-                    placeholder="+234 800 633 2673"
+                    placeholder="+234 800 555 0199"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Operating Hours</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Clinic Operating Hours
+                  </label>
                   <input
                     type="text"
                     value={settings.clinic_hours}
-                    onChange={(e) => setSettings((s) => (s ? { ...s, clinic_hours: e.target.value } : s))}
+                    onChange={(e) =>
+                      setSettings((s) => (s ? { ...s, clinic_hours: e.target.value } : s))
+                    }
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Max Daily Visits</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Max Daily Visits
+                    </label>
                     <input
                       type="number"
                       min={10}
                       value={settings.max_daily_appointments}
                       onChange={(e) =>
-                        setSettings((s) => (s ? { ...s, max_daily_appointments: Number(e.target.value) } : s))
+                        setSettings((s) =>
+                          s ? { ...s, max_daily_appointments: Number(e.target.value) } : s
+                        )
                       }
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Slot Interval (Minutes)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Slot Interval (Minutes)
+                    </label>
                     <input
                       type="number"
                       min={10}
                       value={settings.appointment_slot_minutes}
                       onChange={(e) =>
-                        setSettings((s) => (s ? { ...s, appointment_slot_minutes: Number(e.target.value) } : s))
+                        setSettings((s) =>
+                          s ? { ...s, appointment_slot_minutes: Number(e.target.value) } : s
+                        )
                       }
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
@@ -1245,7 +1445,9 @@ export function AdminDashboard() {
                     type="checkbox"
                     checked={settings.allow_patient_cancellations}
                     onChange={(e) =>
-                      setSettings((s) => (s ? { ...s, allow_patient_cancellations: e.target.checked } : s))
+                      setSettings((s) =>
+                        s ? { ...s, allow_patient_cancellations: e.target.checked } : s
+                      )
                     }
                     className="rounded border-slate-300"
                   />

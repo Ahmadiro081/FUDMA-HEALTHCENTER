@@ -3,6 +3,7 @@ import {
   Activity,
   CalendarCheck,
   ClipboardCheck,
+  FolderOpen,
   HeartPulse,
   Search,
   Stethoscope,
@@ -11,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import { PatientFolderDrawer } from '../components/clinical/PatientFolderDrawer';
 import { EmptyState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -36,6 +38,7 @@ export function NursingDashboard() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [vitals, setVitals] = useState<PatientVital[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [folderPatientId, setFolderPatientId] = useState<string | null>(null);
 
   // Selected appointment for Triage & Vitals Recording
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
@@ -525,6 +528,14 @@ export function NursingDashboard() {
                                 )}
                                 <button
                                   type="button"
+                                  onClick={() => setFolderPatientId(appt.patient_id)}
+                                  className="inline-flex items-center gap-1 rounded border border-[#050038]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                                >
+                                  <FolderOpen className="w-3 h-3" />
+                                  <span>Folder</span>
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => openTriageDrawer(appt)}
                                   className="rounded bg-[#0D9488] px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
                                 >
@@ -600,6 +611,7 @@ export function NursingDashboard() {
                       <th className="py-3 px-4">Phone</th>
                       <th className="py-3 px-4">Blood / Genotype</th>
                       <th className="py-3 px-4">Allergies</th>
+                      <th className="py-3 px-4 text-right">Medical Folder</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -618,6 +630,16 @@ export function NursingDashboard() {
                           {pat.blood_group || 'Unknown'} / {pat.genotype || 'Unknown'}
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600">{pat.allergies || 'None'}</td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setFolderPatientId(pat.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#050038] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#4262FF] transition-colors"
+                          >
+                            <FolderOpen className="w-3.5 h-3.5" />
+                            <span>Medical Folder</span>
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -759,6 +781,10 @@ export function NursingDashboard() {
           )}
         </div>
       )}
+      <PatientFolderDrawer
+        patientId={folderPatientId}
+        onClose={() => setFolderPatientId(null)}
+      />
     </DashboardLayout>
   );
 }

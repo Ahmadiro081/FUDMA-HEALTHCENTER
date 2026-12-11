@@ -784,6 +784,126 @@ async function startServer(): Promise<void> {
     res.json({ patient: enrichPatient(db, pat) });
   });
 
+  app.get('/api/patients/:id/folder', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const pat = db.patients.find((p) => p.id === req.params.id);
+    if (!pat) {
+      res.status(404).json({ error: 'Patient record not found.' });
+      return;
+    }
+
+    const enrichedPatient = enrichPatient(db, pat);
+    const appointments = db.appointments
+      .filter((a) => a.patient_id === pat.id)
+      .map((a) => {
+        const dept = db.departments.find((d) => d.id === a.department_id);
+        const doc = a.doctor_id ? db.doctors.find((d) => d.id === a.doctor_id) : null;
+        const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
+        return {
+          ...a,
+          patient_name: enrichedPatient.full_name,
+          patient_hospital_number: enrichedPatient.hospital_number,
+          patient_category: enrichedPatient.patient_category,
+          department_name: dept?.name || a.department_name || 'Clinic Unit',
+          doctor_name: docUser?.full_name || a.doctor_name || null,
+        };
+      })
+      .sort((a, b) => `${b.appointment_date}T${b.appointment_time}`.localeCompare(`${a.appointment_date}T${a.appointment_time}`));
+
+    const vitals = db.vitals
+      .filter((v) => v.patient_id === pat.id)
+      .map((v) => {
+        const nurse = db.users.find((u) => u.id === v.recorded_by);
+        return {
+          ...v,
+          patient_name: enrichedPatient.full_name,
+          recorded_by_name: nurse?.full_name || v.recorded_by_name || 'Nursing Staff',
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const consultations = db.consultations
+      .filter((c) => c.patient_id === pat.id)
+      .map((c) => {
+        const doc = db.doctors.find((d) => d.id === c.doctor_id);
+        const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
+        const appt = db.appointments.find((a) => a.id === c.appointment_id);
+        return {
+          ...c,
+          appointment_code: appt?.appointment_code || c.appointment_code,
+          patient_name: enrichedPatient.full_name,
+          patient_hospital_number: enrichedPatient.hospital_number,
+          doctor_name: docUser?.full_name || c.doctor_name || 'Clinic Physician',
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const lab_requests = db.laboratory_requests
+      .filter((r) => r.patient_id === pat.id)
+      .map((r) => {
+        const doc = db.doctors.find((d) => d.id === r.doctor_id);
+        const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
+        const result = db.laboratory_results.find((resItem) => resItem.lab_request_id === r.id) || null;
+        const labUser = result ? db.users.find((u) => u.id === result.recorded_by) : null;
+        return {
+          ...r,
+          patient_name: enrichedPatient.full_name,
+          patient_hospital_number: enrichedPatient.hospital_number,
+          doctor_name: docUser?.full_name || r.doctor_name || 'Clinic Physician',
+          result: result
+            ? { ...result, recorded_by_name: labUser?.full_name || result.recorded_by_name || 'Lab Scientist' }
+            : null,
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const prescriptions = db.prescriptions
+      .filter((p) => p.patient_id === pat.id)
+      .map((p) => {
+        const doc = db.doctors.find((d) => d.id === p.doctor_id);
+        const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
+        const items = db.prescription_items.filter((i) => i.prescription_id === p.id);
+        const dispensing_records = db.pharmacy_dispensing
+          .filter((d) => d.prescription_id === p.id)
+          .map((d) => {
+            const pharm = db.users.find((u) => u.id === d.dispensed_by);
+            return { ...d, dispensed_by_name: pharm?.full_name || d.dispensed_by_name || 'Pharmacist' };
+          });
+        return {
+          ...p,
+          patient_name: enrichedPatient.full_name,
+          patient_hospital_number: enrichedPatient.hospital_number,
+          doctor_name: docUser?.full_name || 'Clinic Physician',
+          items,
+          dispensing_records,
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const admissions = db.admissions
+      .filter((a) => a.patient_id === pat.id)
+      .map((a) => enrichAdmission(db, a))
+      .sort((a, b) => b.admitted_at.localeCompare(a.admitted_at));
+
+    const invoices = db.invoices
+      .filter((i) => i.patient_id === pat.id)
+      .map((i) => buildInvoiceRecord(db, i))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    res.json({
+      folder: {
+        patient: enrichedPatient,
+        appointments,
+        vitals,
+        consultations,
+        lab_requests,
+        prescriptions,
+        admissions,
+        invoices,
+      },
+    });
+  });
+
   // =========================================================================
   // APPOINTMENTS & NURSING CHECK-IN / QUEUE ALLOCATION
   // =========================================================================
@@ -3748,6 +3868,11 @@ async function startServer(): Promise<void> {
     const admin = req.currentUser!;
     const {
       hospital_name,
+      clinic_address,
+      registration_number,
+      currency_symbol,
+      currency_code,
+      logo_data_url,
       emergency_phone,
       clinic_hours,
       announcement,
@@ -3756,15 +3881,41 @@ async function startServer(): Promise<void> {
       appointment_slot_minutes,
     } = req.body ?? {};
 
+    if (logo_data_url !== undefined && logo_data_url !== null && logo_data_url !== '') {
+      const rawLogo = String(logo_data_url).trim();
+      const safeLogoPattern = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+      if (!safeLogoPattern.test(rawLogo) || rawLogo.length > 500_000) {
+        res.status(400).json({
+          error: 'Clinic logo must be a valid PNG, JPEG, or WEBP image under 350 KB (SVG/HTML is not permitted).',
+        });
+        return;
+      }
+      db.system_settings.logo_data_url = rawLogo;
+    } else if (logo_data_url === null || logo_data_url === '') {
+      db.system_settings.logo_data_url = null;
+    }
+
     if (hospital_name && String(hospital_name).trim()) {
-      db.system_settings.hospital_name = String(hospital_name).trim();
+      db.system_settings.hospital_name = String(hospital_name).trim().slice(0, 180);
+    }
+    if (clinic_address !== undefined) {
+      db.system_settings.clinic_address = String(clinic_address).trim().slice(0, 255);
+    }
+    if (registration_number !== undefined) {
+      db.system_settings.registration_number = String(registration_number).trim().slice(0, 80);
+    }
+    if (currency_symbol !== undefined && String(currency_symbol).trim()) {
+      db.system_settings.currency_symbol = String(currency_symbol).trim().slice(0, 12);
+    }
+    if (currency_code !== undefined && String(currency_code).trim()) {
+      db.system_settings.currency_code = String(currency_code).trim().toUpperCase().slice(0, 8);
     }
     if (emergency_phone !== undefined) {
-      db.system_settings.emergency_phone = String(emergency_phone).trim();
+      db.system_settings.emergency_phone = String(emergency_phone).trim().slice(0, 40);
     }
-    if (clinic_hours) db.system_settings.clinic_hours = String(clinic_hours).trim();
+    if (clinic_hours) db.system_settings.clinic_hours = String(clinic_hours).trim().slice(0, 160);
     if (announcement !== undefined) {
-      db.system_settings.announcement = String(announcement).trim();
+      db.system_settings.announcement = String(announcement).trim().slice(0, 1000);
     }
     if (max_daily_appointments !== undefined) {
       db.system_settings.max_daily_appointments = Math.max(10, Number(max_daily_appointments));
@@ -3784,7 +3935,7 @@ async function startServer(): Promise<void> {
       action: 'SETTINGS_UPDATED',
       entity_type: 'system_settings',
       entity_id: db.system_settings.id,
-      details: 'Updated clinic branding and scheduling settings.',
+      details: 'Updated clinic branding, currency, and scheduling settings.',
     });
     saveDb(db);
     res.json({ settings: db.system_settings });

@@ -381,6 +381,11 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
 CREATE TABLE IF NOT EXISTS `system_settings` (
   `id` TINYINT UNSIGNED NOT NULL DEFAULT 1,
   `hospital_name` VARCHAR(180) NOT NULL DEFAULT 'MedCore Private Clinic',
+  `clinic_address` VARCHAR(255) NOT NULL DEFAULT '',
+  `registration_number` VARCHAR(80) NOT NULL DEFAULT '',
+  `currency_symbol` VARCHAR(12) NOT NULL DEFAULT '₦',
+  `currency_code` VARCHAR(8) NOT NULL DEFAULT 'NGN',
+  `logo_data_url` MEDIUMTEXT NULL,
   `emergency_phone` VARCHAR(40) NOT NULL DEFAULT '+234 800 555 0199',
   `clinic_hours` VARCHAR(160) NOT NULL DEFAULT 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient',
   `announcement` TEXT NULL,

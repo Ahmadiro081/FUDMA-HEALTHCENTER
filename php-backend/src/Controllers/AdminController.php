@@ -313,24 +313,70 @@ final class AdminController
         Auth::requireRole($user, ['admin', 'super_admin']);
 
         $body = Http::jsonBody();
+        $existing = $pdo->query('SELECT * FROM system_settings WHERE id = 1 LIMIT 1')->fetch() ?: [];
+
+        $logoDataUrl = array_key_exists('logo_data_url', $body)
+            ? $body['logo_data_url']
+            : ($existing['logo_data_url'] ?? null);
+
+        if ($logoDataUrl !== null && $logoDataUrl !== '') {
+            $rawLogo = trim((string) $logoDataUrl);
+            if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+\/=]+$/', $rawLogo) || strlen($rawLogo) > 500000) {
+                Http::error(400, 'Clinic logo must be a valid PNG, JPEG, or WEBP image under 350 KB (SVG/HTML is not permitted).');
+            }
+            $logoDataUrl = $rawLogo;
+        } else {
+            $logoDataUrl = null;
+        }
+
+        $hospitalName = Http::cleanString($body['hospital_name'] ?? ($existing['hospital_name'] ?? 'MedCore Private Clinic'), 180) ?: 'MedCore Private Clinic';
+        $clinicAddress = array_key_exists('clinic_address', $body)
+            ? Http::cleanString($body['clinic_address'] ?? '', 255)
+            : (string) ($existing['clinic_address'] ?? '');
+        $regNumber = array_key_exists('registration_number', $body)
+            ? Http::cleanString($body['registration_number'] ?? '', 80)
+            : (string) ($existing['registration_number'] ?? '');
+        $currencySymbol = Http::cleanString($body['currency_symbol'] ?? ($existing['currency_symbol'] ?? '₦'), 12) ?: '₦';
+        $currencyCode = strtoupper(Http::cleanString($body['currency_code'] ?? ($existing['currency_code'] ?? 'NGN'), 8) ?: 'NGN');
+        $emergencyPhone = array_key_exists('emergency_phone', $body)
+            ? Http::cleanString($body['emergency_phone'] ?? '', 40)
+            : (string) ($existing['emergency_phone'] ?? '');
+        $clinicHours = array_key_exists('clinic_hours', $body)
+            ? Http::cleanString($body['clinic_hours'] ?? '', 160)
+            : (string) ($existing['clinic_hours'] ?? '');
+        $announcement = array_key_exists('announcement', $body)
+            ? Http::cleanString($body['announcement'] ?? '', 1000)
+            : (string) ($existing['announcement'] ?? '');
+
         $stmt = $pdo->prepare(
-            'INSERT INTO system_settings (id, hospital_name, emergency_phone, clinic_hours, announcement)
-             VALUES (1, ?, ?, ?, ?)
+            'INSERT INTO system_settings (id, hospital_name, clinic_address, registration_number, currency_symbol, currency_code, logo_data_url, emergency_phone, clinic_hours, announcement)
+             VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                hospital_name = VALUES(hospital_name),
+               clinic_address = VALUES(clinic_address),
+               registration_number = VALUES(registration_number),
+               currency_symbol = VALUES(currency_symbol),
+               currency_code = VALUES(currency_code),
+               logo_data_url = VALUES(logo_data_url),
                emergency_phone = VALUES(emergency_phone),
                clinic_hours = VALUES(clinic_hours),
                announcement = VALUES(announcement)'
         );
         $stmt->execute([
-            Http::cleanString($body['hospital_name'] ?? 'MedCore Private Clinic', 180),
-            Http::cleanString($body['emergency_phone'] ?? '', 40),
-            Http::cleanString($body['clinic_hours'] ?? '', 160),
-            Http::cleanString($body['announcement'] ?? '', 1000),
+            $hospitalName,
+            $clinicAddress,
+            $regNumber,
+            $currencySymbol,
+            $currencyCode,
+            $logoDataUrl,
+            $emergencyPhone,
+            $clinicHours,
+            $announcement,
         ]);
 
-        Auth::logActivity($pdo, $user, 'SETTINGS_UPDATED', 'system_settings', '1', 'Updated clinic settings');
-        Http::json(200, ['ok' => true]);
+        $updated = $pdo->query('SELECT * FROM system_settings WHERE id = 1 LIMIT 1')->fetch();
+        Auth::logActivity($pdo, $user, 'SETTINGS_UPDATED', 'system_settings', '1', 'Updated clinic branding, currency, and operational settings');
+        Http::json(200, ['ok' => true, 'settings' => $updated]);
     }
 
     /**

@@ -7,6 +7,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Pencil,
   RotateCcw,
   Search,
@@ -20,6 +21,7 @@ import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLay
 import { BulkPatientImportPanel } from '../components/admin/BulkPatientImportPanel';
 import { PatientDetailsModal } from '../components/admin/PatientDetailsModal';
 import { PatientEditModal } from '../components/admin/PatientEditModal';
+import { PatientFolderDrawer } from '../components/clinical/PatientFolderDrawer';
 import { EmptyState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -79,6 +81,7 @@ export function PatientDirectoryPage() {
   const [selectedDetail, setSelectedDetail] = useState<PatientDetailRecord | null>(null);
   const [editingPatient, setEditingPatient] = useState<ManagedPatientSummary | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [folderPatientId, setFolderPatientId] = useState<string | null>(null);
 
   // Register Form
   const [createForm, setCreateForm] = useState<CreatePatientPayload>({
@@ -448,9 +451,18 @@ export function PatientDirectoryPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setFolderPatientId(p.patient_id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#050038] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#4262FF] transition-colors"
+                              title="Open unified medical folder & print summary"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5" />
+                              <span>Folder</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleOpenDetail(p.patient_id)}
                               className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
-                              title="View full clinical file"
+                              title="View quick demographics & summary"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>View</span>
@@ -743,6 +755,12 @@ export function PatientDirectoryPage() {
         saving={savingEdit}
         onClose={() => setEditingPatient(null)}
         onSave={handleSaveEdit}
+      />
+
+      {/* Unified Patient Medical Folder Drawer */}
+      <PatientFolderDrawer
+        patientId={folderPatientId}
+        onClose={() => setFolderPatientId(null)}
       />
     </DashboardLayout>
   );

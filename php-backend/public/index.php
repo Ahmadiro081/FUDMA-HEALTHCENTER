@@ -90,6 +90,9 @@ try {
     if ($method === 'POST' && $path === '/api/patients/walk-in') {
         ClinicalController::createWalkInPatient($pdo);
     }
+    if ($method === 'GET' && preg_match('#^/api/patients/([^/]+)/folder$#', $path, $m)) {
+        ClinicalController::patientFolder($pdo, $m[1]);
+    }
     if ($method === 'PATCH' && preg_match('#^/api/patients/([^/]+)$#', $path, $m)) {
         ClinicalController::updatePatient($pdo, $m[1]);
     }

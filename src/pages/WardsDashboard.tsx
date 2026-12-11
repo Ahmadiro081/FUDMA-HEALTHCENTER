@@ -3,8 +3,10 @@ import {
   BedDouble,
   CheckCircle2,
   ClipboardList,
+  FolderOpen,
   LogOut as DischargeIcon,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Stethoscope,
@@ -12,10 +14,16 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import { PatientFolderDrawer } from '../components/clinical/PatientFolderDrawer';
+import {
+  PrintableDocumentModal,
+  type PrintableDocument,
+} from '../components/print/PrintableDocumentModal';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { formatClinicMoney, useClinicSettings } from '../lib/clinicBranding';
 import type {
   DoctorRecord,
   PatientRecord,
@@ -26,11 +34,7 @@ import type {
   WardsOverviewResponse,
 } from '../types/hospital';
 
-const formatNaira = (amount?: number) =>
-  `₦${Number(amount || 0).toLocaleString('en-NG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+const formatNaira = (amount?: number) => formatClinicMoney(amount);
 
 const ROUND_TYPES: WardRoundNoteType[] = [
   'Nursing Round',
@@ -41,11 +45,14 @@ const ROUND_TYPES: WardRoundNoteType[] = [
 
 export function WardsDashboard() {
   const { showToast } = useToast();
+  useClinicSettings();
   const [activeTab, setActiveTab] = useState<'board' | 'history'>('board');
   const [overview, setOverview] = useState<WardsOverviewResponse | null>(null);
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [doctors, setDoctors] = useState<DoctorRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
+  const [folderPatientId, setFolderPatientId] = useState<string | null>(null);
 
   // Admit modal state
   const [admitModalOpen, setAdmitModalOpen] = useState(false);
@@ -564,14 +571,30 @@ export function WardsDashboard() {
                         <td className="py-3.5 px-4">
                           <StatusBadge status={adm.status} />
                         </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedAdmissionId(adm.id)}
-                            className="px-3 py-1.5 rounded-lg border border-[#050038]/15 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
-                          >
-                            Care Sheet
-                          </button>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPrintDoc({
+                                  type: 'discharge_summary',
+                                  admission: adm,
+                                  patient: patients.find((p) => p.id === adm.patient_id) || null,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#050038] text-xs font-bold text-white hover:bg-[#4262FF] transition-colors"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Print Summary</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAdmissionId(adm.id)}
+                              className="px-3 py-1.5 rounded-lg border border-[#050038]/15 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                            >
+                              Care Sheet
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -728,13 +751,38 @@ export function WardsDashboard() {
                   {selectedAdmission.patient_hospital_number} · {selectedAdmission.ward_name}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedAdmissionId(null)}
-                className="p-1.5 rounded-lg text-[#050038]/55 hover:bg-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFolderPatientId(selectedAdmission.patient_id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#050038]/15 bg-white text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>Folder</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPrintDoc({
+                      type: 'discharge_summary',
+                      admission: selectedAdmission,
+                      patient:
+                        patients.find((p) => p.id === selectedAdmission.patient_id) || null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#050038] text-xs font-bold text-white hover:bg-[#4262FF]"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Summary</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAdmissionId(null)}
+                  className="p-1.5 rounded-lg text-[#050038]/55 hover:bg-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
@@ -897,6 +945,11 @@ export function WardsDashboard() {
           </div>
         </div>
       )}
+      <PrintableDocumentModal document={printDoc} onClose={() => setPrintDoc(null)} />
+      <PatientFolderDrawer
+        patientId={folderPatientId}
+        onClose={() => setFolderPatientId(null)}
+      />
     </DashboardLayout>
   );
 }

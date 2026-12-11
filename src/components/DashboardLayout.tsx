@@ -19,6 +19,7 @@ import {
 import { getRoleLabel, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api, setStoredToken } from '../lib/api';
+import { isSafeClinicLogoUrl, useClinicSettings } from '../lib/clinicBranding';
 import type { AppNotification } from '../types/hospital';
 
 export interface SidebarNavItem {
@@ -59,6 +60,7 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
+  const clinicSettings = useClinicSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -142,12 +144,22 @@ export function DashboardLayout({
       {/* Brand Block */}
       <div className="px-4 py-4 border-b border-[#050038]/10">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#FFD02F] text-[#050038] border border-[#050038]/10 flex items-center justify-center shrink-0">
-            <HeartPulse className="w-5 h-5" />
-          </div>
+          {isSafeClinicLogoUrl(clinicSettings.logo_data_url) ? (
+            <div className="w-9 h-9 rounded-xl border border-[#050038]/15 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+              <img
+                src={clinicSettings.logo_data_url!}
+                alt={clinicSettings.hospital_name || 'Clinic logo'}
+                className="w-full h-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="w-9 h-9 rounded-xl bg-[#FFD02F] text-[#050038] border border-[#050038]/10 flex items-center justify-center shrink-0">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+          )}
           <div className="min-w-0">
             <span className="block font-display text-sm font-extrabold tracking-tight text-[#050038] truncate">
-              MedCore Clinic
+              {clinicSettings.hospital_name || 'MedCore Clinic'}
             </span>
             <span className="block text-xs font-medium text-[#4262FF] truncate">
               {portalTitle}

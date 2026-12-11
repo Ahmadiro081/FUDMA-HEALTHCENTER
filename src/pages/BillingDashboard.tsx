@@ -36,6 +36,11 @@ import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import {
+  formatClinicMoney,
+  formatClinicMoneyCompact,
+  useClinicSettings,
+} from '../lib/clinicBranding';
 import type {
   Appointment,
   BillingSummary,
@@ -73,14 +78,11 @@ const ITEM_CATEGORIES: InvoiceItemCategory[] = [
 ];
 
 function formatNaira(amount: number): string {
-  return `₦${Number(amount || 0).toLocaleString('en-NG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatClinicMoney(amount);
 }
 
 function formatNairaCompact(amount: number): string {
-  return `₦${Math.round(Number(amount || 0)).toLocaleString('en-NG')}`;
+  return formatClinicMoneyCompact(amount);
 }
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -93,6 +95,9 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 
 export function BillingDashboard() {
   const { showToast } = useToast();
+  const clinicSettings = useClinicSettings();
+  const currencySymbol = clinicSettings.currency_symbol || '₦';
+  const currencyCode = clinicSettings.currency_code || 'NGN';
 
   const [activeTab, setActiveTab] = useState('invoices');
   const [loading, setLoading] = useState(true);
@@ -1097,7 +1102,7 @@ export function BillingDashboard() {
 
                         <div className="sm:col-span-2">
                           <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                            Unit Price (₦)
+                            Unit Price ({currencySymbol})
                           </label>
                           <input
                             type="number"
@@ -1144,7 +1149,9 @@ export function BillingDashboard() {
                 <div className="rounded-2xl border-[1.5px] border-[#4262FF]/35 bg-white shadow-[0_8px_24px_rgba(66,98,255,0.08)] p-5 space-y-4 sticky top-24">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 className="text-sm font-bold text-[#050038]">Invoice Summary</h3>
-                    <span className="font-mono text-xs font-bold text-[#4262FF]">NGN (₦)</span>
+                    <span className="font-mono text-xs font-bold text-[#4262FF]">
+                      {currencyCode} ({currencySymbol})
+                    </span>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
@@ -1157,7 +1164,7 @@ export function BillingDashboard() {
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Discount Allowance (₦)
+                        Discount Allowance ({currencySymbol})
                       </label>
                       <input
                         type="number"
@@ -1548,7 +1555,7 @@ export function BillingDashboard() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Amount Received (₦) *
+                Amount Received ({currencySymbol}) *
               </label>
               <input
                 type="number"

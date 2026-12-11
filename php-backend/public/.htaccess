@@ -1,12 +1,37 @@
+# ============================================================================
+# MedCore Clinic HMS — Apache (.htaccess) Routing & Security Configuration
+# Compatible with XAMPP, Laragon, WAMP, and cPanel Shared Hosting
+# ============================================================================
+
+Options -Indexes -MultiViews
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # Preserve Authorization header for Bearer authentication under Apache / CGI / FPM
-  RewriteCond %{HTTP:Authorization} ^(.*)
-  RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+  # Pass Bearer Authorization header through Apache / PHP-CGI / FastCGI
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-  # Route all non-file API requests to front controller
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
+  # Block direct HTTP access to hidden dotfiles (.env, .git, etc.) and SQL dumps
+  RewriteRule (^|/)\. - [F,L]
+  RewriteRule \.(env|sql|log|bak|ini|sh)$ - [F,L]
+
+  # Route all /api/* requests to the Plain PHP (PDO) front controller
+  RewriteCond %{REQUEST_URI} ^/api(/|$) [OR]
+  RewriteCond %{REQUEST_URI} /api/
   RewriteRule ^ index.php [QSA,L]
+
+  # Serve existing static assets (Vite build: /assets/*, favicon, etc.) directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Route all frontend SPA paths (/setup, /clinic/admin, /clinic/wards, etc.) to index.html
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>

@@ -25,8 +25,8 @@ INSERT IGNORE INTO `medications` (`id`, `name`, `generic_name`, `category`, `dos
   ('med-0007', 'Oral Rehydration Salts', 'ORS Low-Osmolarity', 'Electrolytes', 'Sachet', '20.5g', 320, 60, '2028-04-30', 250.00),
   ('med-0008', 'Cetirizine', 'Cetirizine HCl', 'Antihistamine', 'Tablet', '10mg', 150, 25, '2027-12-31', 600.00);
 
-INSERT IGNORE INTO `system_settings` (`id`, `hospital_name`, `emergency_phone`, `clinic_hours`, `announcement`) VALUES
-  (1, 'MedCore Private Clinic', '+234 800 555 0199', 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient', 'Digital outpatient triage, laboratory reporting, and pharmacy inventory tracking are active across all departments.');
+INSERT IGNORE INTO `system_settings` (`id`, `hospital_name`, `clinic_address`, `registration_number`, `currency_symbol`, `currency_code`, `emergency_phone`, `clinic_hours`, `announcement`) VALUES
+  (1, 'MedCore Private Clinic', '14 Unity Crescent, Victoria Island, Lagos', 'RC-482910 · HEFAMAA-0912', '₦', 'NGN', '+234 800 555 0199', 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient', 'Digital outpatient triage, laboratory reporting, and pharmacy inventory tracking are active across all departments.');
 
 INSERT IGNORE INTO `service_tariffs` (`id`, `code`, `name`, `category`, `unit_price`, `is_active`) VALUES
   ('tar-cons-01', 'CONS-GEN', 'General Outpatient Consultation', 'Consultation', 5000.00, 1),

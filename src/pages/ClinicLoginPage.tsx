@@ -18,6 +18,7 @@ import {
 import { getRoleDashboardPath, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { isSafeClinicLogoUrl, useClinicSettings } from '../lib/clinicBranding';
 
 interface ClinicStation {
   id: 'admin' | 'nurse' | 'doctor' | 'lab' | 'pharmacy' | 'billing';
@@ -103,6 +104,7 @@ const CLINIC_STATIONS: ClinicStation[] = [
 export function ClinicLoginPage() {
   const { user, login } = useAuth();
   const { showToast } = useToast();
+  const clinicSettings = useClinicSettings();
   const navigate = useNavigate();
 
   const [selectedStation, setSelectedStation] = useState<ClinicStation['id']>('admin');
@@ -163,11 +165,21 @@ export function ClinicLoginPage() {
       <header className="px-4 pt-4 sm:px-8">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between rounded-2xl border-[1.5px] border-[#050038]/10 bg-white px-5 shadow-[0_6px_24px_rgba(5,0,56,0.05)]">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFD02F] text-[#050038] border border-[#050038]/10">
-              <HeartPulse className="h-5 w-5" />
-            </span>
+            {isSafeClinicLogoUrl(clinicSettings.logo_data_url) ? (
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#050038]/15 bg-white p-1 overflow-hidden">
+                <img
+                  src={clinicSettings.logo_data_url!}
+                  alt={clinicSettings.hospital_name || 'Clinic logo'}
+                  className="h-full w-full object-contain"
+                />
+              </span>
+            ) : (
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFD02F] text-[#050038] border border-[#050038]/10">
+                <HeartPulse className="h-5 w-5" />
+              </span>
+            )}
             <span className="font-display text-lg font-extrabold tracking-tight text-[#050038]">
-              MedCore Clinic
+              {clinicSettings.hospital_name || 'MedCore Clinic'}
             </span>
           </div>
 

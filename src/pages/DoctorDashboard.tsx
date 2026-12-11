@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   FlaskConical,
+  FolderOpen,
   Pill,
   Plus,
   Printer,
@@ -13,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import { PatientFolderDrawer } from '../components/clinical/PatientFolderDrawer';
 import {
   PrintableDocumentModal,
   type PrintableDocument,
@@ -81,6 +83,7 @@ export function DoctorDashboard() {
   const [rxItems, setRxItems] = useState<RxDraftItem[]>([]);
   const [issuingRx, setIssuingRx] = useState(false);
   const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
+  const [folderPatientId, setFolderPatientId] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -446,14 +449,24 @@ export function DoctorDashboard() {
                           <td className="py-3 px-4">
                             <StatusBadge status={appt.status} />
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => openConsultationWorkspace(appt)}
-                              className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
-                            >
-                              {appt.status === 'Completed' ? 'View Record' : 'Attend Patient'}
-                            </button>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setFolderPatientId(appt.patient_id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                              >
+                                <FolderOpen className="w-3.5 h-3.5" />
+                                <span>Folder</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openConsultationWorkspace(appt)}
+                                className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
+                              >
+                                {appt.status === 'Completed' ? 'View Record' : 'Attend Patient'}
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -507,6 +520,14 @@ export function DoctorDashboard() {
                         <p className="mt-1">
                           <span className="font-semibold text-slate-500">Presenting Reason:</span> {activeAppt.reason}
                         </p>
+                        <button
+                          type="button"
+                          onClick={() => setFolderPatientId(activeAppt.patient_id)}
+                          className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#050038] px-3 py-2 text-xs font-bold text-white hover:bg-[#4262FF] transition-colors"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          <span>Open Full Medical Folder</span>
+                        </button>
                       </div>
                     </div>
 
@@ -1005,6 +1026,10 @@ export function DoctorDashboard() {
         </div>
       )}
       <PrintableDocumentModal document={printDoc} onClose={() => setPrintDoc(null)} />
+      <PatientFolderDrawer
+        patientId={folderPatientId}
+        onClose={() => setFolderPatientId(null)}
+      />
     </DashboardLayout>
   );
 }

@@ -20,6 +20,7 @@ import type {
   ManagedPatientSummary,
   Medication,
   PatientDetailRecord,
+  PatientMedicalFolder,
   PatientRecord,
   PatientVital,
   PaymentMethod,
@@ -279,6 +280,8 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
+    folder: (id: string) =>
+      request<{ folder: PatientMedicalFolder }>(`/api/patients/${encodeURIComponent(id)}/folder`),
   },
   appointments: {
     list: () => request<{ appointments: Appointment[] }>('/api/appointments'),

@@ -52,10 +52,15 @@ final class ClinicalController
         $row = $pdo->query('SELECT * FROM system_settings WHERE id = 1 LIMIT 1')->fetch();
         Http::json(200, [
             'settings' => $row ?: [
-                'hospital_name'   => 'MedCore Private Clinic',
-                'emergency_phone' => '+234 800 555 0199',
-                'clinic_hours'    => 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient',
-                'announcement'    => '',
+                'hospital_name'       => 'MedCore Private Clinic',
+                'clinic_address'      => '14 Unity Crescent, Victoria Island, Lagos',
+                'registration_number' => 'RC-482910 · HEFAMAA-0912',
+                'currency_symbol'     => '₦',
+                'currency_code'       => 'NGN',
+                'logo_data_url'       => null,
+                'emergency_phone'     => '+234 800 555 0199',
+                'clinic_hours'        => 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient',
+                'announcement'        => '',
             ],
         ]);
     }
@@ -471,5 +476,172 @@ final class ClinicalController
         }
 
         Http::json(200, ['consultation' => ['id' => $consultationId, 'status' => $status]]);
+    }
+
+    public static function patientFolder(PDO $pdo, string $patientId): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['nurse', 'doctor', 'admin', 'super_admin']);
+
+        $pStmt = $pdo->prepare('SELECT * FROM patients WHERE id = ? LIMIT 1');
+        $pStmt->execute([$patientId]);
+        $pRow = $pStmt->fetch();
+        if (!$pRow) {
+            Http::error(404, 'Patient record not found.');
+        }
+        $patient = Auth::formatPatient($pRow);
+
+        $aStmt = $pdo->prepare(
+            'SELECT a.*, d.name AS department_name, du.full_name AS doctor_name
+             FROM appointments a
+             LEFT JOIN departments d ON d.id = a.department_id
+             LEFT JOIN doctors doc ON doc.id = a.doctor_id
+             LEFT JOIN users du ON du.id = doc.user_id
+             WHERE a.patient_id = ?
+             ORDER BY a.appointment_date DESC, a.appointment_time DESC'
+        );
+        $aStmt->execute([$patientId]);
+        $appointments = $aStmt->fetchAll();
+
+        $vStmt = $pdo->prepare(
+            'SELECT v.*, u.full_name AS recorded_by_name
+             FROM patient_vitals v
+             LEFT JOIN users u ON u.id = v.recorded_by
+             WHERE v.patient_id = ?
+             ORDER BY v.recorded_at DESC'
+        );
+        $vStmt->execute([$patientId]);
+        $vitals = $vStmt->fetchAll();
+
+        $cStmt = $pdo->prepare(
+            'SELECT c.*, c.clinical_notes AS clinical_observations, du.full_name AS doctor_name, a.appointment_code
+             FROM consultations c
+             LEFT JOIN doctors doc ON doc.id = c.doctor_id
+             LEFT JOIN users du ON du.id = doc.user_id
+             LEFT JOIN appointments a ON a.id = c.appointment_id
+             WHERE c.patient_id = ?
+             ORDER BY c.created_at DESC'
+        );
+        $cStmt->execute([$patientId]);
+        $consultations = $cStmt->fetchAll();
+
+        $lStmt = $pdo->prepare(
+            'SELECT lr.*, du.full_name AS doctor_name
+             FROM laboratory_requests lr
+             LEFT JOIN doctors doc ON doc.id = lr.doctor_id
+             LEFT JOIN users du ON du.id = doc.user_id
+             WHERE lr.patient_id = ?
+             ORDER BY lr.created_at DESC'
+        );
+        $lStmt->execute([$patientId]);
+        $labRequests = $lStmt->fetchAll();
+        $resStmt = $pdo->prepare(
+            'SELECT res.*, u.full_name AS recorded_by_name
+             FROM laboratory_results res
+             LEFT JOIN users u ON u.id = res.recorded_by
+             WHERE res.lab_request_id = ?
+             LIMIT 1'
+        );
+        foreach ($labRequests as &$lr) {
+            $resStmt->execute([$lr['id']]);
+            $resRow = $resStmt->fetch();
+            if ($resRow) {
+                $resRow['reviewed_by_doctor'] = (bool) ($resRow['reviewed_by_doctor'] ?? false);
+            }
+            $lr['result'] = $resRow ?: null;
+        }
+        unset($lr);
+
+        $rxStmt = $pdo->prepare(
+            'SELECT pr.*, du.full_name AS doctor_name
+             FROM prescriptions pr
+             LEFT JOIN doctors doc ON doc.id = pr.doctor_id
+             LEFT JOIN users du ON du.id = doc.user_id
+             WHERE pr.patient_id = ?
+             ORDER BY pr.created_at DESC'
+        );
+        $rxStmt->execute([$patientId]);
+        $prescriptions = $rxStmt->fetchAll();
+        $rxItemStmt = $pdo->prepare('SELECT * FROM prescription_items WHERE prescription_id = ?');
+        foreach ($prescriptions as &$rx) {
+            $rxItemStmt->execute([$rx['id']]);
+            $rx['items'] = $rxItemStmt->fetchAll();
+        }
+        unset($rx);
+
+        $admStmt = $pdo->prepare(
+            'SELECT adm.*, w.name AS ward_name, b.bed_number, du.full_name AS admitting_doctor_name, au.full_name AS admitted_by_name
+             FROM admissions adm
+             LEFT JOIN wards w ON w.id = adm.ward_id
+             LEFT JOIN beds b ON b.id = adm.bed_id
+             LEFT JOIN doctors doc ON doc.id = adm.admitting_doctor_id
+             LEFT JOIN users du ON du.id = doc.user_id
+             LEFT JOIN users au ON au.id = adm.admitted_by
+             WHERE adm.patient_id = ?
+             ORDER BY adm.admitted_at DESC'
+        );
+        $admStmt->execute([$patientId]);
+        $admissions = $admStmt->fetchAll();
+        $roundStmt = $pdo->prepare(
+            'SELECT r.*, u.full_name AS recorded_by_name
+             FROM ward_rounds r
+             LEFT JOIN users u ON u.id = r.recorded_by
+             WHERE r.admission_id = ?
+             ORDER BY r.created_at DESC'
+        );
+        foreach ($admissions as &$adm) {
+            $adm['daily_rate'] = (float) $adm['daily_rate'];
+            $startTs = strtotime((string) $adm['admitted_at']) ?: time();
+            $endTs = !empty($adm['discharged_at']) ? (strtotime((string) $adm['discharged_at']) ?: time()) : time();
+            $days = max(1, (int) ceil(($endTs - $startTs) / 86400));
+            $adm['days_admitted'] = $days;
+            $adm['estimated_bed_charge'] = round($days * (float) $adm['daily_rate'], 2);
+            $roundStmt->execute([$adm['id']]);
+            $adm['rounds'] = $roundStmt->fetchAll();
+        }
+        unset($adm);
+
+        $invStmt = $pdo->prepare(
+            'SELECT i.*, u.full_name AS created_by_name
+             FROM invoices i
+             LEFT JOIN users u ON u.id = i.created_by
+             WHERE i.patient_id = ?
+             ORDER BY i.created_at DESC'
+        );
+        $invStmt->execute([$patientId]);
+        $invoices = $invStmt->fetchAll();
+        $invItemStmt = $pdo->prepare('SELECT * FROM invoice_items WHERE invoice_id = ?');
+        $invPayStmt = $pdo->prepare(
+            'SELECT p.*, u.full_name AS received_by_name
+             FROM payments p
+             LEFT JOIN users u ON u.id = p.received_by
+             WHERE p.invoice_id = ?
+             ORDER BY p.paid_at DESC'
+        );
+        foreach ($invoices as &$inv) {
+            $inv['subtotal'] = (float) $inv['subtotal'];
+            $inv['discount_amount'] = (float) $inv['discount_amount'];
+            $inv['total_amount'] = (float) $inv['total_amount'];
+            $inv['amount_paid'] = (float) $inv['amount_paid'];
+            $inv['balance_due'] = (float) $inv['balance_due'];
+            $invItemStmt->execute([$inv['id']]);
+            $inv['items'] = $invItemStmt->fetchAll();
+            $invPayStmt->execute([$inv['id']]);
+            $inv['payments'] = $invPayStmt->fetchAll();
+        }
+        unset($inv);
+
+        Http::json(200, [
+            'folder' => [
+                'patient'       => $patient,
+                'appointments'  => $appointments,
+                'vitals'        => $vitals,
+                'consultations' => $consultations,
+                'lab_requests'  => $labRequests,
+                'prescriptions' => $prescriptions,
+                'admissions'    => $admissions,
+                'invoices'      => $invoices,
+            ],
+        ]);
     }
 }

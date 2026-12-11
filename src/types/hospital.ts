@@ -285,6 +285,11 @@ export interface SystemSettings {
   id: string;
   hospital_name: string;
   institution_name: string;
+  clinic_address?: string;
+  registration_number?: string;
+  currency_symbol?: string;
+  currency_code?: string;
+  logo_data_url?: string | null;
   emergency_phone?: string;
   clinic_hours: string;
   announcement?: string;
@@ -719,4 +724,13 @@ export interface ClinicBackupSnapshot {
   data: Record<string, unknown>;
 }
 
-
+export interface PatientMedicalFolder {
+  patient: PatientRecord;
+  appointments: Appointment[];
+  vitals: PatientVital[];
+  consultations: Consultation[];
+  lab_requests: LaboratoryRequest[];
+  prescriptions: Prescription[];
+  admissions: WardAdmission[];
+  invoices: InvoiceRecord[];
+}
