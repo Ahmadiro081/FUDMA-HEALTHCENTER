@@ -9,15 +9,17 @@ import {
   enrichPatient,
   hashPassword,
   loadDb,
-  normalizeMatricNumber,
+  normalizeCode,
   saveDb,
   verifyPassword,
+  type StoredPatient,
   type StoredUser,
 } from './server/db.ts';
 import type {
   AppointmentStatus,
   AuthUser,
   LabStatus,
+  PatientCategory,
   PrescriptionStatus,
   UserRole,
 } from './src/types/hospital.ts';
@@ -30,7 +32,6 @@ const SUPER_ADMIN_USERNAME = 'HMS-ADMIN-01';
 
 const PLACEHOLDER_SECRETS = new Set([
   'change-this-to-a-long-random-string-in-production',
-  'fudma-healthcenter-dev-secret-key-2026',
   'secret',
   'dev-secret',
 ]);
@@ -140,7 +141,6 @@ function requireRole(...roles: UserRole[]) {
 
 function buildAuthUser(user: StoredUser): AuthUser {
   const db = loadDb();
-  const pat = db.patients.find((p) => p.profile_id === user.id);
   const doc = db.doctors.find((d) => d.profile_id === user.id);
   return {
     id: user.id,
@@ -152,7 +152,6 @@ function buildAuthUser(user: StoredUser): AuthUser {
     address: user.address,
     role: user.role,
     is_active: user.is_active,
-    patient: pat ? enrichPatient(db, pat) : null,
     doctor: doc ? enrichDoctor(db, doc) : null,
   };
 }
@@ -168,6 +167,19 @@ function nextCode(prefix: string, existingCodes: string[]): string {
     }
   }
   return `${prefix}-${year}-${maxNum + 1}`;
+}
+
+function nextHospitalNumber(patients: StoredPatient[]): string {
+  const year = new Date().getFullYear();
+  let maxNum = 100;
+  for (const pat of patients) {
+    const parts = pat.hospital_number.split('-');
+    const tail = Number(parts[parts.length - 1]);
+    if (!Number.isNaN(tail) && tail > maxNum) {
+      maxNum = tail;
+    }
+  }
+  return `MC-${year}-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
 function createRateLimiter(opts: {
@@ -204,13 +216,14 @@ function createRateLimiter(opts: {
 const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-const CLINIC_TIME_SLOTS = new Set([
-  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-  '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-  '16:00', '16:30', '17:00', '17:30',
-]);
 const ALLOWED_GENDERS = new Set(['Male', 'Female', 'Other']);
-const ALLOWED_CATEGORIES = new Set(['Student', 'Staff', 'Dependent', 'Community']);
+const ALLOWED_CATEGORIES = new Set<PatientCategory>([
+  'Outpatient',
+  'Corporate / HMO',
+  'Inpatient',
+  'Private / Family',
+  'Walk-in',
+]);
 const ALLOWED_BLOOD_GROUPS = new Set(['Unknown', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
 const ALLOWED_GENOTYPES = new Set(['Unknown', 'AA', 'AS', 'SS', 'AC', 'SC']);
 const ALLOWED_PRIORITIES = new Set(['Normal', 'Urgent', 'Emergency']);
@@ -255,6 +268,52 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
+function normalizePatientCategory(raw: unknown): PatientCategory {
+  const val = String(raw || '').trim();
+  if (ALLOWED_CATEGORIES.has(val as PatientCategory)) {
+    return val as PatientCategory;
+  }
+  const lower = val.toLowerCase();
+  if (lower.includes('hmo') || lower.includes('corp') || lower.includes('insur')) {
+    return 'Corporate / HMO';
+  }
+  if (lower.includes('inpatient') || lower.includes('admit')) {
+    return 'Inpatient';
+  }
+  if (lower.includes('family') || lower.includes('private')) {
+    return 'Private / Family';
+  }
+  if (lower.includes('walk')) {
+    return 'Walk-in';
+  }
+  return 'Outpatient';
+}
+
+function mapManagedPatient(p: StoredPatient) {
+  return {
+    patient_id: p.id,
+    hospital_number: p.hospital_number,
+    member_id: p.member_id,
+    patient_category: p.patient_category,
+    clinic_unit: p.clinic_unit || 'General Outpatient (OPD)',
+    full_name: p.full_name,
+    email: p.email,
+    phone: p.phone,
+    gender: p.gender,
+    date_of_birth: p.date_of_birth,
+    address: p.address,
+    blood_group: p.blood_group || 'Unknown',
+    genotype: p.genotype || 'Unknown',
+    allergies: p.allergies,
+    emergency_contact_name: p.emergency_contact_name,
+    emergency_contact_phone: p.emergency_contact_phone,
+    is_active: p.is_active !== false,
+    is_walk_in: p.is_walk_in,
+    created_at: p.created_at,
+    updated_at: p.updated_at || p.created_at,
+  };
+}
+
 async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
@@ -285,7 +344,7 @@ async function startServer(): Promise<void> {
     windowMs: 15 * 60 * 1000,
     max: 10,
     keyFn: (req) =>
-      `${getClientIp(req)}:${String(req.body?.identifier || req.body?.email || req.body?.matric_number || '').trim().toLowerCase()}`,
+      `${getClientIp(req)}:${String(req.body?.identifier || req.body?.email || '').trim().toLowerCase()}`,
     message: 'Too many sign-in attempts for this account. Please wait 15 minutes and try again.',
   });
 
@@ -296,37 +355,17 @@ async function startServer(): Promise<void> {
     message: 'Too many sign-in attempts from this network address. Please try again later.',
   });
 
-  const resetLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 5,
-    keyFn: (req) => `reset:${getClientIp(req)}`,
-    message: 'Too many password recovery requests. Please try again later.',
-  });
-
-  const registerLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 15,
-    keyFn: (req) => `reg:${getClientIp(req)}`,
-    message: 'Too many registration attempts from this address. Please try again later.',
-  });
-
-  const verifyMatricLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 30,
-    keyFn: (req) => `verify:${getClientIp(req)}`,
-    message: 'Too many matriculation verification attempts. Please wait a few minutes and try again.',
-  });
+  // =========================================================================
+  // AUTHENTICATION (SINGLE-CLINIC STAFF & ADMIN ONLY)
+  // =========================================================================
 
   app.post('/api/auth/login', loginIpLimiter, loginLimiter, (req: Request, res: Response) => {
-    const rawIdentifier = String(
-      req.body?.identifier ?? req.body?.email ?? req.body?.matric_number ?? ''
-    ).trim();
+    const rawIdentifier = String(req.body?.identifier ?? req.body?.email ?? '').trim();
     const password = String(req.body?.password ?? '');
     const adminOnly = req.body?.admin_only === true;
+
     if (!rawIdentifier || !password) {
-      res.status(400).json({
-        error: 'Staff email (or username) and password are required.',
-      });
+      res.status(400).json({ error: 'Staff email (or username) and password are required.' });
       return;
     }
 
@@ -342,9 +381,9 @@ async function startServer(): Promise<void> {
         matchedPrivilegedUsername = priv?.login_username || user.email;
       }
     } else {
-      const normCode = normalizeMatricNumber(rawIdentifier);
+      const normCode = normalizeCode(rawIdentifier);
       const priv = db.privileged_accounts.find(
-        (entry) => normalizeMatricNumber(entry.login_username) === normCode
+        (entry) => normalizeCode(entry.login_username) === normCode
       );
       if (priv) {
         user = db.users.find((u) => u.id === priv.user_id);
@@ -358,12 +397,6 @@ async function startServer(): Promise<void> {
     }
     if (!user.is_active) {
       res.status(403).json({ error: 'This staff account has been deactivated by the Clinic Administrator.' });
-      return;
-    }
-    if (user.role === 'patient') {
-      res.status(403).json({
-        error: 'Access is restricted to clinic administrators and staff.',
-      });
       return;
     }
     if (adminOnly && user.role !== 'admin' && user.role !== 'super_admin') {
@@ -394,12 +427,6 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  app.post('/api/auth/reset-password', resetLimiter, (_req: Request, res: Response) => {
-    res.status(403).json({
-      error: 'Please contact your Hospital System Administrator to reset your portal credentials.',
-    });
-  });
-
   app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res: Response) => {
     res.json({ user: buildAuthUser(req.currentUser!) });
   });
@@ -424,25 +451,21 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
-  // PATIENTS (PROFILE, SEARCH, WALK-IN REGISTRATION)
+  // PATIENTS (SEARCH, WALK-IN REGISTRATION, DEMOGRAPHIC UPDATE)
   // =========================================================================
 
-  app.get('/api/patients', requireAuth, requireRole('patient', 'nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.get('/api/patients', requireAuth, requireRole('nurse', 'doctor', 'lab', 'pharmacy', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
-    const user = req.currentUser!;
-    if (user.role === 'patient') {
-      const own = db.patients.filter((p) => p.profile_id === user.id).map((p) => enrichPatient(db, p));
-      res.json({ patients: own });
-      return;
-    }
     const q = String(req.query.q || '').trim().toLowerCase();
-    let list = db.patients.map((p) => enrichPatient(db, p));
+    let list = db.patients
+      .filter((p) => p.is_active !== false)
+      .map((p) => enrichPatient(db, p));
     if (q) {
       list = list.filter(
         (p) =>
           p.full_name.toLowerCase().includes(q) ||
           p.hospital_number.toLowerCase().includes(q) ||
-          (p.matric_or_staff_id || '').toLowerCase().includes(q) ||
+          (p.member_id || '').toLowerCase().includes(q) ||
           (p.phone || '').toLowerCase().includes(q)
       );
     }
@@ -457,9 +480,9 @@ async function startServer(): Promise<void> {
       gender,
       date_of_birth,
       address,
-      matric_or_staff_id,
+      member_id,
       patient_category,
-      faculty_or_unit,
+      clinic_unit,
       blood_group,
       genotype,
       allergies,
@@ -473,26 +496,27 @@ async function startServer(): Promise<void> {
     }
     const db = loadDb();
     const now = new Date().toISOString();
-    const hospNum = `FUDMA-HC-26-${String(db.patients.length + 101).padStart(4, '0')}`;
+    const hospNum = nextHospitalNumber(db.patients);
 
-    const newPat = {
+    const newPat: StoredPatient = {
       id: crypto.randomUUID(),
       profile_id: null,
       hospital_number: hospNum,
-      matric_or_staff_id: matric_or_staff_id ? String(matric_or_staff_id).trim() : null,
-      patient_category: (patient_category || 'Student') as 'Student' | 'Staff' | 'Dependent' | 'Community',
-      faculty_or_unit: faculty_or_unit ? String(faculty_or_unit).trim() : null,
-      blood_group: blood_group || 'Unknown',
-      genotype: genotype || 'Unknown',
+      member_id: member_id ? String(member_id).trim().toUpperCase() : null,
+      patient_category: normalizePatientCategory(patient_category || 'Walk-in'),
+      clinic_unit: clinic_unit ? String(clinic_unit).trim() : 'General Outpatient (OPD)',
+      blood_group: blood_group && ALLOWED_BLOOD_GROUPS.has(String(blood_group)) ? String(blood_group) : 'Unknown',
+      genotype: genotype && ALLOWED_GENOTYPES.has(String(genotype)) ? String(genotype) : 'Unknown',
       allergies: allergies ? String(allergies).trim() : 'None reported',
       emergency_contact_name: emergency_contact_name ? String(emergency_contact_name).trim() : null,
       emergency_contact_phone: emergency_contact_phone ? String(emergency_contact_phone).trim() : null,
       is_walk_in: true,
+      is_active: true,
       full_name: String(full_name).trim(),
       email: email ? String(email).trim().toLowerCase() : null,
       phone: String(phone).trim(),
-      gender: gender || null,
-      date_of_birth: date_of_birth || null,
+      gender: gender && ALLOWED_GENDERS.has(String(gender)) ? (String(gender) as 'Male' | 'Female' | 'Other') : null,
+      date_of_birth: date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null,
       address: address ? String(address).trim() : null,
       created_at: now,
       updated_at: now,
@@ -512,66 +536,34 @@ async function startServer(): Promise<void> {
     res.status(201).json({ patient: enrichPatient(db, newPat) });
   });
 
-  app.patch('/api/patients/:id', requireAuth, (req: AuthedRequest, res: Response) => {
+  app.patch('/api/patients/:id', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const pat = db.patients.find((p) => p.id === req.params.id);
     if (!pat) {
       res.status(404).json({ error: 'Patient record not found.' });
       return;
     }
-    const user = req.currentUser!;
-    if (user.role === 'patient' && pat.profile_id !== user.id) {
-      res.status(403).json({ error: 'Patients can only update their own personal record.' });
-      return;
-    }
-    if (!['patient', 'nurse', 'admin', 'super_admin'].includes(user.role)) {
-      res.status(403).json({ error: 'Insufficient permissions to edit patient demographics.' });
-      return;
-    }
 
-    const body = req.body ?? {};
+    const user = req.currentUser!;
     const {
       full_name,
       phone,
+      email,
       gender,
       date_of_birth,
       address,
-      matric_or_staff_id,
+      member_id,
       patient_category,
-      faculty_or_unit,
+      clinic_unit,
       blood_group,
       genotype,
       allergies,
       emergency_contact_name,
       emergency_contact_phone,
-    } = body;
-
-    if (user.role === 'patient') {
-      const restrictedFields = [
-        'hospital_number',
-        'matric_or_staff_id',
-        'patient_category',
-        'faculty_or_unit',
-        'full_name',
-        'is_walk_in',
-        'profile_id',
-      ];
-      for (const field of restrictedFields) {
-        if (body[field] !== undefined) {
-          res.status(403).json({
-            error: `Patients cannot modify restricted institutional identity field (${field}).`,
-          });
-          return;
-        }
-      }
-    }
+    } = req.body ?? {};
 
     if (gender !== undefined && gender !== null && gender !== '' && !ALLOWED_GENDERS.has(String(gender))) {
       res.status(400).json({ error: 'Invalid gender value.' });
-      return;
-    }
-    if (patient_category !== undefined && !ALLOWED_CATEGORIES.has(String(patient_category))) {
-      res.status(400).json({ error: 'Invalid patient category value.' });
       return;
     }
     if (blood_group !== undefined && !ALLOWED_BLOOD_GROUPS.has(String(blood_group))) {
@@ -588,34 +580,21 @@ async function startServer(): Promise<void> {
     }
 
     const now = new Date().toISOString();
-    if (full_name && user.role !== 'patient') pat.full_name = String(full_name).trim();
+    if (full_name) pat.full_name = String(full_name).trim();
     if (phone !== undefined) pat.phone = phone ? String(phone).trim() : null;
+    if (email !== undefined) pat.email = email ? String(email).trim().toLowerCase() : null;
     if (gender !== undefined) pat.gender = gender || null;
     if (date_of_birth !== undefined) pat.date_of_birth = date_of_birth || null;
     if (address !== undefined) pat.address = address ? String(address).trim() : null;
-    if (user.role !== 'patient') {
-      if (matric_or_staff_id !== undefined) pat.matric_or_staff_id = matric_or_staff_id ? String(matric_or_staff_id).trim() : null;
-      if (patient_category) pat.patient_category = patient_category;
-      if (faculty_or_unit !== undefined) pat.faculty_or_unit = faculty_or_unit ? String(faculty_or_unit).trim() : null;
-    }
+    if (member_id !== undefined) pat.member_id = member_id ? String(member_id).trim().toUpperCase() : null;
+    if (patient_category) pat.patient_category = normalizePatientCategory(patient_category);
+    if (clinic_unit !== undefined) pat.clinic_unit = clinic_unit ? String(clinic_unit).trim() : null;
     if (blood_group) pat.blood_group = blood_group;
     if (genotype) pat.genotype = genotype;
     if (allergies !== undefined) pat.allergies = allergies ? String(allergies).trim() : null;
     if (emergency_contact_name !== undefined) pat.emergency_contact_name = emergency_contact_name ? String(emergency_contact_name).trim() : null;
     if (emergency_contact_phone !== undefined) pat.emergency_contact_phone = emergency_contact_phone ? String(emergency_contact_phone).trim() : null;
     pat.updated_at = now;
-
-    if (pat.profile_id) {
-      const prof = db.users.find((u) => u.id === pat.profile_id);
-      if (prof) {
-        if (full_name && user.role !== 'patient') prof.full_name = pat.full_name;
-        if (phone !== undefined) prof.phone = pat.phone;
-        if (gender !== undefined) prof.gender = pat.gender;
-        if (date_of_birth !== undefined) prof.date_of_birth = pat.date_of_birth;
-        if (address !== undefined) prof.address = pat.address;
-        prof.updated_at = now;
-      }
-    }
 
     addActivityLog(db, {
       actor_id: user.id,
@@ -634,15 +613,12 @@ async function startServer(): Promise<void> {
   // APPOINTMENTS & NURSING CHECK-IN / QUEUE ALLOCATION
   // =========================================================================
 
-  app.get('/api/appointments', requireAuth, requireRole('patient', 'nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.get('/api/appointments', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const user = req.currentUser!;
     let list = db.appointments;
 
-    if (user.role === 'patient') {
-      const pat = db.patients.find((p) => p.profile_id === user.id);
-      list = pat ? list.filter((a) => a.patient_id === pat.id) : [];
-    } else if (user.role === 'doctor') {
+    if (user.role === 'doctor') {
       const doc = db.doctors.find((d) => d.profile_id === user.id);
       list = doc
         ? list.filter(
@@ -659,10 +635,10 @@ async function startServer(): Promise<void> {
         const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
         return {
           ...a,
-          patient_name: pat ? enrichPatient(db, pat).full_name : 'Unknown Patient',
+          patient_name: pat ? pat.full_name : 'Unknown Patient',
           patient_hospital_number: pat?.hospital_number || '',
-          patient_category: pat?.patient_category || 'Student',
-          department_name: dept?.name || 'General Outpatient',
+          patient_category: pat?.patient_category || 'Outpatient',
+          department_name: dept?.name || 'General Outpatient (OPD)',
           doctor_name: docUser?.full_name || null,
         };
       })
@@ -671,7 +647,7 @@ async function startServer(): Promise<void> {
     res.json({ appointments: enriched });
   });
 
-  app.post('/api/appointments', requireAuth, requireRole('patient', 'nurse', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.post('/api/appointments', requireAuth, requireRole('nurse', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const user = req.currentUser!;
     const {
@@ -685,21 +661,7 @@ async function startServer(): Promise<void> {
       auto_check_in,
     } = req.body ?? {};
 
-    let targetPatientId = patient_id;
-    if (user.role === 'patient') {
-      const ownPat = db.patients.find((p) => p.profile_id === user.id);
-      if (!ownPat) {
-        res.status(404).json({ error: 'Patient profile not found.' });
-        return;
-      }
-      if (patient_id && patient_id !== ownPat.id) {
-        res.status(403).json({ error: 'Patients can only book appointments for their own file.' });
-        return;
-      }
-      targetPatientId = ownPat.id;
-    }
-
-    const pat = db.patients.find((p) => p.id === targetPatientId);
+    const pat = db.patients.find((p) => p.id === patient_id);
     if (!pat) {
       res.status(404).json({ error: 'Selected patient not found.' });
       return;
@@ -728,17 +690,8 @@ async function startServer(): Promise<void> {
       res.status(400).json({ error: 'Invalid appointment date format (YYYY-MM-DD).' });
       return;
     }
-    const todayStr = new Date().toISOString().slice(0, 10);
-    if (dateStr < todayStr) {
-      res.status(400).json({ error: 'Appointment date cannot be in the past.' });
-      return;
-    }
     if (!VALID_TIME_REGEX.test(timeStr)) {
       res.status(400).json({ error: 'Invalid appointment time format (HH:MM).' });
-      return;
-    }
-    if (user.role === 'patient' && !CLINIC_TIME_SLOTS.has(timeStr)) {
-      res.status(400).json({ error: 'Please select a valid clinic consultation time slot (08:00 - 17:30).' });
       return;
     }
 
@@ -750,21 +703,9 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const conflict = db.appointments.find(
-      (a) =>
-        a.patient_id === pat.id &&
-        a.appointment_date === dateStr &&
-        a.appointment_time === timeStr &&
-        a.status !== 'Cancelled'
-    );
-    if (conflict) {
-      res.status(409).json({ error: 'You already have an active appointment at this date and time.' });
-      return;
-    }
-
     const now = new Date().toISOString();
     const code = nextCode('APT', db.appointments.map((a) => a.appointment_code));
-    const isWalkInCheckIn = Boolean(auto_check_in && ['nurse', 'admin', 'super_admin'].includes(user.role));
+    const isWalkInCheckIn = Boolean(auto_check_in);
     const dayQueueMax = db.appointments
       .filter((a) => a.appointment_date === dateStr && a.queue_number)
       .reduce((acc, item) => Math.max(acc, item.queue_number || 0), 0);
@@ -789,20 +730,10 @@ async function startServer(): Promise<void> {
     };
 
     db.appointments.unshift(appt);
-
-    if (pat.profile_id) {
-      addNotification(db, {
-        recipient_user_id: pat.profile_id,
-        title: 'Appointment Booked',
-        message: `Appointment ${code} booked for ${appt.appointment_date} at ${appt.appointment_time} (${appt.consultation_category}).`,
-        category: 'appointment',
-        reference_id: appt.id,
-      });
-    }
     addNotification(db, {
       recipient_role: 'nurse',
-      title: 'New Appointment Scheduled',
-      message: `${pat.full_name} (${pat.hospital_number}) booked ${code} for ${appt.appointment_date} at ${appt.appointment_time}.`,
+      title: 'New Visit Scheduled',
+      message: `${pat.full_name} (${pat.hospital_number}) scheduled ${code} for ${appt.appointment_date} at ${appt.appointment_time}.`,
       category: 'appointment',
       reference_id: appt.id,
     });
@@ -813,13 +744,13 @@ async function startServer(): Promise<void> {
       action: 'APPOINTMENT_BOOKED',
       entity_type: 'appointment',
       entity_id: code,
-      details: `Booked ${appt.consultation_category} on ${appt.appointment_date} at ${appt.appointment_time}.`,
+      details: `Booked ${appt.consultation_category} for ${pat.full_name} on ${appt.appointment_date} at ${appt.appointment_time}.`,
     });
     saveDb(db);
     res.status(201).json({ appointment: appt });
   });
 
-  app.patch('/api/appointments/:id', requireAuth, (req: AuthedRequest, res: Response) => {
+  app.patch('/api/appointments/:id', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const user = req.currentUser!;
     const appt = db.appointments.find((a) => a.id === req.params.id);
@@ -830,32 +761,6 @@ async function startServer(): Promise<void> {
 
     const pat = db.patients.find((p) => p.id === appt.patient_id);
     const { status, doctor_id, appointment_date, appointment_time, notes } = req.body ?? {};
-
-    if (user.role === 'patient') {
-      if (!pat || pat.profile_id !== user.id) {
-        res.status(403).json({ error: 'Access denied.' });
-        return;
-      }
-      if (doctor_id !== undefined || appointment_date !== undefined || appointment_time !== undefined || notes !== undefined) {
-        res.status(403).json({ error: 'Patients may not modify scheduling slots, doctor allocation, or clinical notes.' });
-        return;
-      }
-      if (status !== 'Cancelled') {
-        res.status(403).json({ error: 'Patients may only cancel eligible appointments.' });
-        return;
-      }
-      if (!db.system_settings.allow_patient_cancellations) {
-        res.status(403).json({ error: 'Self-cancellation is currently disabled by hospital policy.' });
-        return;
-      }
-      if (!['Booked', 'Approved', 'Rescheduled'].includes(appt.status)) {
-        res.status(400).json({ error: 'Checked-in or completed appointments cannot be cancelled.' });
-        return;
-      }
-    } else if (!['nurse', 'doctor', 'admin', 'super_admin'].includes(user.role)) {
-      res.status(403).json({ error: 'You do not have permission to update appointments.' });
-      return;
-    }
 
     if (status !== undefined) {
       const nextStatus = String(status) as AppointmentStatus;
@@ -896,10 +801,6 @@ async function startServer(): Promise<void> {
         res.status(400).json({ error: 'Invalid appointment date format (YYYY-MM-DD).' });
         return;
       }
-      if (dateStr < new Date().toISOString().slice(0, 10)) {
-        res.status(400).json({ error: 'Rescheduled appointment date cannot be in the past.' });
-        return;
-      }
     }
     if (appointment_time !== undefined && !VALID_TIME_REGEX.test(String(appointment_time).trim())) {
       res.status(400).json({ error: 'Invalid appointment time format (HH:MM).' });
@@ -923,25 +824,6 @@ async function startServer(): Promise<void> {
       appt.checked_in_by = user.id;
     }
     appt.updated_at = now;
-
-    if (pat?.profile_id && status && status !== prevStatus) {
-      const msgMap: Record<string, string> = {
-        Approved: `Your appointment ${appt.appointment_code} has been approved.`,
-        'Checked In': `You have been checked in for ${appt.appointment_code} (Queue #${appt.queue_number ?? '-'}).`,
-        Waiting: `You are now in the consultation waiting queue (#${appt.queue_number ?? '-'}).`,
-        'In Consultation': `Your doctor is ready to see you for ${appt.appointment_code}.`,
-        Completed: `Your consultation for ${appt.appointment_code} has been marked completed.`,
-        Cancelled: `Appointment ${appt.appointment_code} has been cancelled.`,
-        Rescheduled: `Appointment ${appt.appointment_code} has been rescheduled to ${appt.appointment_date} at ${appt.appointment_time}.`,
-      };
-      addNotification(db, {
-        recipient_user_id: pat.profile_id,
-        title: `Appointment ${status}`,
-        message: msgMap[status] || `Appointment ${appt.appointment_code} status changed to ${status}.`,
-        category: 'appointment',
-        reference_id: appt.id,
-      });
-    }
 
     if (status === 'Waiting' && appt.doctor_id) {
       const doc = db.doctors.find((d) => d.id === appt.doctor_id);
@@ -973,14 +855,10 @@ async function startServer(): Promise<void> {
   // PATIENT VITALS (NURSING & DOCTOR)
   // =========================================================================
 
-  app.get('/api/vitals', requireAuth, requireRole('patient', 'nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.get('/api/vitals', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
-    const user = req.currentUser!;
     let list = db.vitals;
-    if (user.role === 'patient') {
-      const pat = db.patients.find((p) => p.profile_id === user.id);
-      list = pat ? list.filter((v) => v.patient_id === pat.id) : [];
-    } else if (req.query.patient_id) {
+    if (req.query.patient_id) {
       list = list.filter((v) => v.patient_id === req.query.patient_id);
     }
 
@@ -1034,19 +912,19 @@ async function startServer(): Promise<void> {
       }
     }
 
-    const parseOptNum = (val: unknown, min: number, max: number, label: string): number | null | 'INVALID' => {
+    const parseOptNum = (val: unknown, min: number, max: number): number | null | 'INVALID' => {
       if (val === undefined || val === null || val === '') return null;
       const n = Number(val);
       if (!Number.isFinite(n) || n < min || n > max) return 'INVALID';
       return n;
     };
 
-    const tempVal = parseOptNum(temperature_c, 30, 45, 'Temperature');
-    const pulseVal = parseOptNum(pulse_bpm, 20, 250, 'Pulse');
-    const respVal = parseOptNum(respiratory_rate, 5, 80, 'Respiratory rate');
-    const spo2Val = parseOptNum(spo2_percent, 40, 100, 'SpO2');
-    const weightVal = parseOptNum(weight_kg, 1, 350, 'Weight');
-    const heightVal = parseOptNum(height_cm, 30, 250, 'Height');
+    const tempVal = parseOptNum(temperature_c, 30, 45);
+    const pulseVal = parseOptNum(pulse_bpm, 20, 250);
+    const respVal = parseOptNum(respiratory_rate, 5, 80);
+    const spo2Val = parseOptNum(spo2_percent, 40, 100);
+    const weightVal = parseOptNum(weight_kg, 1, 350);
+    const heightVal = parseOptNum(height_cm, 30, 250);
     if (
       tempVal === 'INVALID' ||
       pulseVal === 'INVALID' ||
@@ -1080,7 +958,6 @@ async function startServer(): Promise<void> {
 
     db.vitals.unshift(vital);
 
-    // Move appointment into Waiting queue if Checked In or Booked
     if (['Booked', 'Approved', 'Checked In'].includes(appt.status)) {
       appt.status = 'Waiting';
       if (!appt.queue_number) {
@@ -1125,23 +1002,12 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
-  // CONSULTATIONS (DOCTOR & PATIENT HISTORY)
+  // CONSULTATIONS (DOCTOR)
   // =========================================================================
 
-  app.get('/api/consultations', requireAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/consultations', requireAuth, requireRole('doctor', 'nurse', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
-    const user = req.currentUser!;
-    let list = db.consultations;
-
-    if (user.role === 'patient') {
-      const pat = db.patients.find((p) => p.profile_id === user.id);
-      list = pat ? list.filter((c) => c.patient_id === pat.id) : [];
-    } else if (!['doctor', 'nurse', 'admin', 'super_admin'].includes(user.role)) {
-      res.status(403).json({ error: 'Access denied.' });
-      return;
-    }
-
-    const enriched = list.map((c) => {
+    const enriched = db.consultations.map((c) => {
       const pat = db.patients.find((p) => p.id === c.patient_id);
       const doc = db.doctors.find((d) => d.id === c.doctor_id);
       const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
@@ -1196,7 +1062,7 @@ async function startServer(): Promise<void> {
     const docRecord =
       user.role === 'doctor'
         ? db.doctors.find((d) => d.profile_id === user.id)
-        : db.doctors.find((d) => d.id === appt.doctor_id) || db.doctors.find((d) => d.profile_id === user.id);
+        : db.doctors.find((d) => d.id === appt.doctor_id) || db.doctors[0];
 
     if (!docRecord) {
       res.status(403).json({ error: 'Consultant doctor profile is not linked.' });
@@ -1245,17 +1111,6 @@ async function startServer(): Promise<void> {
     appt.status = consultation.status === 'Completed' ? 'Completed' : 'In Consultation';
     appt.updated_at = now;
 
-    const pat = db.patients.find((p) => p.id === appt.patient_id);
-    if (consultation.status === 'Completed' && pat?.profile_id) {
-      addNotification(db, {
-        recipient_user_id: pat.profile_id,
-        title: 'Consultation Completed',
-        message: `Your consultation for ${appt.appointment_code} is completed. Diagnosis and treatment plan are available in your records.`,
-        category: 'consultation',
-        reference_id: consultation.id,
-      });
-    }
-
     addActivityLog(db, {
       actor_id: user.id,
       actor_name: user.full_name,
@@ -1273,20 +1128,9 @@ async function startServer(): Promise<void> {
   // LABORATORY REQUESTS & RESULTS
   // =========================================================================
 
-  app.get('/api/laboratory/requests', requireAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/laboratory/requests', requireAuth, requireRole('lab', 'doctor', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
-    const user = req.currentUser!;
-    let list = db.laboratory_requests;
-
-    if (user.role === 'patient') {
-      const pat = db.patients.find((p) => p.profile_id === user.id);
-      list = pat ? list.filter((r) => r.patient_id === pat.id) : [];
-    } else if (!['lab', 'doctor', 'admin', 'super_admin'].includes(user.role)) {
-      res.status(403).json({ error: 'Access denied.' });
-      return;
-    }
-
-    const enriched = list.map((r) => {
+    const enriched = db.laboratory_requests.map((r) => {
       const pat = db.patients.find((p) => p.id === r.patient_id);
       const doc = db.doctors.find((d) => d.id === r.doctor_id);
       const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
@@ -1474,15 +1318,6 @@ async function startServer(): Promise<void> {
             reference_id: labReq.id,
           });
         }
-        if (pat?.profile_id) {
-          addNotification(db, {
-            recipient_user_id: pat.profile_id,
-            title: 'Laboratory Results Available',
-            message: `Your ${labReq.test_name} (${labReq.request_code}) laboratory report has been completed.`,
-            category: 'laboratory',
-            reference_id: labReq.id,
-          });
-        }
       }
     }
 
@@ -1496,15 +1331,6 @@ async function startServer(): Promise<void> {
       result.reviewed_by_doctor = true;
       result.reviewed_at = now;
       result.updated_at = now;
-      if (pat?.profile_id) {
-        addNotification(db, {
-          recipient_user_id: pat.profile_id,
-          title: 'Lab Results Reviewed by Consultant',
-          message: `Your doctor has reviewed ${labReq.test_name} (${labReq.request_code}).`,
-          category: 'laboratory',
-          reference_id: labReq.id,
-        });
-      }
     }
 
     labReq.updated_at = now;
@@ -1596,20 +1422,9 @@ async function startServer(): Promise<void> {
     res.json({ medication: med });
   });
 
-  app.get('/api/pharmacy/prescriptions', requireAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/pharmacy/prescriptions', requireAuth, requireRole('pharmacy', 'doctor', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
-    const user = req.currentUser!;
-    let list = db.prescriptions;
-
-    if (user.role === 'patient') {
-      const pat = db.patients.find((p) => p.profile_id === user.id);
-      list = pat ? list.filter((p) => p.patient_id === pat.id) : [];
-    } else if (!['pharmacy', 'doctor', 'admin', 'super_admin'].includes(user.role)) {
-      res.status(403).json({ error: 'Access denied.' });
-      return;
-    }
-
-    const enriched = list.map((rx) => {
+    const enriched = db.prescriptions.map((rx) => {
       const pat = db.patients.find((p) => p.id === rx.patient_id);
       const doc = db.doctors.find((d) => d.id === rx.doctor_id);
       const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
@@ -1724,15 +1539,6 @@ async function startServer(): Promise<void> {
       category: 'pharmacy',
       reference_id: rx.id,
     });
-    if (pat?.profile_id) {
-      addNotification(db, {
-        recipient_user_id: pat.profile_id,
-        title: 'New Prescription Issued',
-        message: `Your doctor issued prescription ${code}. Proceed to the Pharmacy Dispensary once notified.`,
-        category: 'pharmacy',
-        reference_id: rx.id,
-      });
-    }
     addActivityLog(db, {
       actor_id: user.id,
       actor_name: user.full_name,
@@ -1794,20 +1600,8 @@ async function startServer(): Promise<void> {
         let newDispensed = prevDispensed;
         if (upd.quantity_dispensed !== undefined) {
           const parsed = Number(upd.quantity_dispensed);
-          if (!Number.isInteger(parsed) || parsed < 0) {
-            res.status(400).json({ error: 'Dispensed quantity must be a non-negative whole number.' });
-            return;
-          }
-          if (parsed > item.quantity_prescribed) {
-            res.status(400).json({
-              error: `Cannot dispense ${parsed} units of ${item.medication_name}; only ${item.quantity_prescribed} prescribed.`,
-            });
-            return;
-          }
-          if (parsed < prevDispensed) {
-            res.status(400).json({
-              error: `Dispensed quantity for ${item.medication_name} cannot be reduced below already-dispensed amount (${prevDispensed}).`,
-            });
+          if (!Number.isInteger(parsed) || parsed < 0 || parsed > item.quantity_prescribed || parsed < prevDispensed) {
+            res.status(400).json({ error: `Invalid dispensed quantity for ${item.medication_name}.` });
             return;
           }
           newDispensed = parsed;
@@ -1859,7 +1653,6 @@ async function startServer(): Promise<void> {
       }
     }
 
-    // Phase 1: Validate aggregate medication stock across ALL planned updates before mutating anything
     const stockNeededByMed = new Map<string, number>();
     for (const plan of plannedUpdates) {
       if (plan.delta > 0 && plan.item.medication_id) {
@@ -1877,21 +1670,6 @@ async function startServer(): Promise<void> {
       }
     }
 
-    // Check consistency for Partially Dispensed
-    if (status === 'Partially Dispensed') {
-      const projectedTotalDispensed = rxItems.reduce((sum, it) => {
-        const p = plannedUpdates.find((u) => u.item.id === it.id);
-        return sum + (p ? p.newDispensed : it.quantity_dispensed);
-      }, 0);
-      if (projectedTotalDispensed <= 0) {
-        res.status(400).json({
-          error: 'No medication stock is available to partially dispense. Mark as Unavailable instead.',
-        });
-        return;
-      }
-    }
-
-    // Phase 2: Commit stock deductions and item updates atomically
     let totalNewlyDispensed = 0;
     for (const plan of plannedUpdates) {
       if (plan.delta > 0 && plan.item.medication_id) {
@@ -1907,17 +1685,10 @@ async function startServer(): Promise<void> {
       plan.item.updated_at = now;
     }
 
-    // Determine final status consistently with dispensed quantities
     const allItemsFull = rxItems.length > 0 && rxItems.every((it) => it.quantity_dispensed >= it.quantity_prescribed);
     const anyItemDispensed = rxItems.some((it) => it.quantity_dispensed > 0);
     if (status) {
-      if (Array.isArray(item_updates) && status === 'Partially Dispensed' && allItemsFull) {
-        rx.status = 'Dispensed';
-      } else if (status === 'Partially Dispensed' && allItemsFull && !anyItemDispensed) {
-        rx.status = 'Pending';
-      } else {
-        rx.status = status;
-      }
+      rx.status = Array.isArray(item_updates) && status === 'Partially Dispensed' && allItemsFull ? 'Dispensed' : status;
     } else if (Array.isArray(item_updates)) {
       if (allItemsFull) rx.status = 'Dispensed';
       else if (anyItemDispensed) rx.status = 'Partially Dispensed';
@@ -1938,17 +1709,6 @@ async function startServer(): Promise<void> {
       });
     }
 
-    const pat = db.patients.find((p) => p.id === rx.patient_id);
-    if (pat?.profile_id && status) {
-      addNotification(db, {
-        recipient_user_id: pat.profile_id,
-        title: `Prescription ${rx.status}`,
-        message: `Your prescription ${rx.prescription_code} is now marked "${rx.status}" at the FUDMA Pharmacy.`,
-        category: 'pharmacy',
-        reference_id: rx.id,
-      });
-    }
-
     addActivityLog(db, {
       actor_id: user.id,
       actor_name: user.full_name,
@@ -1956,7 +1716,7 @@ async function startServer(): Promise<void> {
       action: 'PRESCRIPTION_UPDATED',
       entity_type: 'prescription',
       entity_id: rx.prescription_code,
-      details: `Updated prescription status to ${rx.status}.`,
+      details: `Updated prescription status to ${rx.status} at Clinic Pharmacy.`,
     });
     saveDb(db);
     res.json({ prescription: rx });
@@ -2014,59 +1774,42 @@ async function startServer(): Promise<void> {
   app.get('/api/admin/overview', requireAuth, requireRole('admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const today = new Date().toISOString().slice(0, 10);
-    const staff = db.users
-      .filter((u) => u.role !== 'patient')
-      .map((u) => {
-        const doc = db.doctors.find((d) => d.profile_id === u.id);
-        const dept = doc ? db.departments.find((d) => d.id === doc.department_id) : null;
-        const priv = db.privileged_accounts.find((p) => p.user_id === u.id);
-        return {
-          id: u.id,
-          full_name: u.full_name,
-          email: u.email,
-          phone: u.phone,
-          role: u.role,
-          is_active: u.is_active,
-          login_username: priv?.login_username || null,
-          department_id: doc?.department_id || null,
-          department_name: dept?.name || null,
-          specialization: doc?.specialization || null,
-          staff_code: doc?.staff_code || null,
-          consultation_room: doc?.consultation_room || null,
-          created_at: u.created_at,
-        };
-      });
+    const staff = db.users.map((u) => {
+      const doc = db.doctors.find((d) => d.profile_id === u.id);
+      const dept = doc ? db.departments.find((d) => d.id === doc.department_id) : null;
+      const priv = db.privileged_accounts.find((p) => p.user_id === u.id);
+      return {
+        id: u.id,
+        full_name: u.full_name,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        is_active: u.is_active,
+        login_username: priv?.login_username || null,
+        department_id: doc?.department_id || null,
+        department_name: dept?.name || null,
+        specialization: doc?.specialization || null,
+        staff_code: doc?.staff_code || null,
+        consultation_room: doc?.consultation_room || null,
+        created_at: u.created_at,
+      };
+    });
 
-    const students = db.patients
-      .filter((p) => p.patient_category === 'Student')
-      .map((p) => {
-        const linkedUser = p.profile_id ? db.users.find((u) => u.id === p.profile_id) : null;
-        return {
-          user_id: p.profile_id,
-          patient_id: p.id,
-          hospital_number: p.hospital_number,
-          matric_number: p.matric_or_staff_id,
-          full_name: linkedUser?.full_name || p.full_name,
-          email: linkedUser?.email || p.email,
-          department: p.faculty_or_unit,
-          phone: linkedUser?.phone || p.phone,
-          blood_group: p.blood_group,
-          genotype: p.genotype,
-          is_active: linkedUser ? linkedUser.is_active : false,
-          is_walk_in: p.is_walk_in,
-          created_at: p.created_at,
-        };
-      })
+    const managedPatients = db.patients
+      .map(mapManagedPatient)
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
-    const activeStudentsCount = students.filter((s) => s.is_active).length;
+    const activePatientsCount = managedPatients.filter((p) => p.is_active).length;
+    const hmoPatientsCount = managedPatients.filter(
+      (p) => p.patient_category === 'Corporate / HMO' || Boolean(p.member_id)
+    ).length;
 
     res.json({
       stats: {
-        total_patients: db.patients.length,
-        total_students: students.length,
-        active_students: activeStudentsCount,
-        inactive_students: students.length - activeStudentsCount,
+        total_patients: managedPatients.length,
+        active_patients: activePatientsCount,
+        archived_patients: managedPatients.length - activePatientsCount,
+        hmo_patients: hmoPatientsCount,
         total_staff: staff.length,
         total_appointments: db.appointments.length,
         todays_appointments: db.appointments.filter((a) => a.appointment_date === today).length,
@@ -2075,26 +1818,20 @@ async function startServer(): Promise<void> {
         low_stock_medications: db.medications.filter((m) => m.stock_quantity <= m.reorder_level).length,
       },
       staff,
-      students,
+      patients: managedPatients,
       departments: db.departments,
       activity_logs: db.activity_logs.slice(0, 100),
       settings: db.system_settings,
     });
   });
 
-  app.all('/api/admin/students', (req: AuthedRequest, res: Response) => {
+  app.all('/api/admin/patients', (req: AuthedRequest, res: Response) => {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
       return;
     }
-
-    if (
-      req.method !== 'GET' &&
-      req.method !== 'POST' &&
-      req.method !== 'PUT' &&
-      req.method !== 'PATCH'
-    ) {
+    if (!['GET', 'POST', 'PUT', 'PATCH'].includes(req.method)) {
       res.status(405).json({ error: 'Method not allowed. Use GET, POST, PUT, or PATCH.' });
       return;
     }
@@ -2104,48 +1841,12 @@ async function startServer(): Promise<void> {
         const db = loadDb();
         const admin = req.currentUser!;
 
-        const mapLocalStudent = (p: (typeof db.patients)[number]) => {
-          const linkedUser = p.profile_id ? db.users.find((u) => u.id === p.profile_id) : null;
-          const normMatric = p.matric_or_staff_id ? normalizeMatricNumber(p.matric_or_staff_id) : null;
-          const isWhitelisted = db.group11_student_whitelist.some(
-            (w) =>
-              (p.profile_id && w.registered_user_id === p.profile_id) ||
-              (normMatric && normalizeMatricNumber(w.matric_number) === normMatric)
-          );
-          return {
-            user_id: p.profile_id,
-            patient_id: p.id,
-            hospital_number: p.hospital_number,
-            matric_number: normMatric,
-            full_name: linkedUser?.full_name || p.full_name,
-            email: linkedUser?.email || p.email,
-            department: p.faculty_or_unit,
-            phone: linkedUser?.phone || p.phone,
-            gender: linkedUser?.gender ?? p.gender,
-            date_of_birth: linkedUser?.date_of_birth ?? p.date_of_birth,
-            address: linkedUser?.address ?? p.address,
-            blood_group: p.blood_group || 'Unknown',
-            genotype: p.genotype || 'Unknown',
-            allergies: p.allergies,
-            emergency_contact_name: p.emergency_contact_name,
-            emergency_contact_phone: p.emergency_contact_phone,
-            is_active: linkedUser ? linkedUser.is_active : false,
-            is_walk_in: p.is_walk_in,
-            is_whitelisted: isWhitelisted,
-            has_auth_account: Boolean(p.profile_id),
-            created_at: p.created_at,
-            updated_at: linkedUser?.updated_at || p.updated_at || p.created_at,
-          };
-        };
-
         if (req.method === 'GET') {
           const detailPatientId = String(req.query.patient_id || '').trim();
           if (detailPatientId) {
-            const pat = db.patients.find(
-              (p) => p.id === detailPatientId && p.patient_category === 'Student'
-            );
+            const pat = db.patients.find((p) => p.id === detailPatientId);
             if (!pat) {
-              res.status(404).json({ error: 'Student record not found.' });
+              res.status(404).json({ error: 'Patient file not found.' });
               return;
             }
             const appts = db.appointments.filter((a) => a.patient_id === pat.id);
@@ -2155,8 +1856,8 @@ async function startServer(): Promise<void> {
             const rxs = db.prescriptions.filter((r) => r.patient_id === pat.id);
 
             res.json({
-              student: {
-                ...mapLocalStudent(pat),
+              patient: {
+                ...mapManagedPatient(pat),
                 clinical_summary: {
                   appointments_count: appts.length,
                   vitals_count: vitals.length,
@@ -2189,33 +1890,36 @@ async function startServer(): Promise<void> {
             return;
           }
 
-          const students = db.patients
-            .filter((p) => p.patient_category === 'Student')
-            .map(mapLocalStudent)
+          const patients = db.patients
+            .map(mapManagedPatient)
             .sort((a, b) => b.created_at.localeCompare(a.created_at));
-          const activeStudents = students.filter((s) => s.is_active).length;
+          const activeCount = patients.filter((p) => p.is_active).length;
+          const hmoCount = patients.filter(
+            (p) => p.patient_category === 'Corporate / HMO' || Boolean(p.member_id)
+          ).length;
 
           res.json({
-            students,
+            patients,
             stats: {
-              total_students: students.length,
-              active_students: activeStudents,
-              inactive_students: students.length - activeStudents,
+              total_patients: patients.length,
+              active_patients: activeCount,
+              archived_patients: patients.length - activeCount,
+              hmo_patients: hmoCount,
             },
           });
           return;
         }
 
         if (req.method === 'PATCH') {
-          const { user_id, is_active } = req.body ?? {};
-          const targetUserId = String(user_id || '').trim();
-          if (!targetUserId || typeof is_active !== 'boolean') {
-            res.status(400).json({ error: 'user_id and boolean is_active are required.' });
+          const { patient_id, is_active } = req.body ?? {};
+          const targetId = String(patient_id || '').trim();
+          if (!targetId || typeof is_active !== 'boolean') {
+            res.status(400).json({ error: 'patient_id and boolean is_active are required.' });
             return;
           }
-          const target = db.users.find((u) => u.id === targetUserId && u.role === 'patient');
+          const target = db.patients.find((p) => p.id === targetId);
           if (!target) {
-            res.status(404).json({ error: 'Student portal user account not found.' });
+            res.status(404).json({ error: 'Patient file not found.' });
             return;
           }
           target.is_active = is_active;
@@ -2224,13 +1928,13 @@ async function startServer(): Promise<void> {
             actor_id: admin.id,
             actor_name: admin.full_name,
             actor_role: admin.role,
-            action: is_active ? 'STUDENT_ACCOUNT_ACTIVATED' : 'STUDENT_ACCOUNT_DEACTIVATED',
-            entity_type: 'profile',
-            entity_id: target.email,
-            details: `${is_active ? 'Activated' : 'Deactivated'} student portal access for ${target.full_name}.`,
+            action: is_active ? 'PATIENT_FILE_RESTORED' : 'PATIENT_FILE_ARCHIVED',
+            entity_type: 'patient',
+            entity_id: target.hospital_number,
+            details: `${is_active ? 'Restored' : 'Archived'} clinical file for ${target.full_name}.`,
           });
           saveDb(db);
-          res.json({ ok: true, user_id: target.id, is_active: target.is_active });
+          res.json({ ok: true, patient_id: target.id, is_active: target.is_active });
           return;
         }
 
@@ -2238,11 +1942,11 @@ async function startServer(): Promise<void> {
           const {
             patient_id,
             full_name,
-            matric_number,
-            department,
-            faculty_or_unit,
-            email,
             phone,
+            email,
+            patient_category,
+            member_id,
+            clinic_unit,
             gender,
             date_of_birth,
             address,
@@ -2253,93 +1957,46 @@ async function startServer(): Promise<void> {
             emergency_contact_phone,
           } = req.body ?? {};
 
-          const pat = db.patients.find(
-            (p) => p.id === String(patient_id || '').trim() && p.patient_category === 'Student'
-          );
+          const pat = db.patients.find((p) => p.id === String(patient_id || '').trim());
           if (!pat) {
-            res.status(404).json({ error: 'Student patient record not found.' });
+            res.status(404).json({ error: 'Patient record not found.' });
             return;
           }
 
           const cleanName = String(full_name || '').trim();
-          const normMatric = normalizeMatricNumber(matric_number);
-          const cleanDept = String(department || faculty_or_unit || '').trim();
-          const normalizedEmail = String(email || '').trim().toLowerCase();
+          const cleanPhone = String(phone || '').trim();
+          const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+          const cleanMemberId = member_id ? normalizeCode(member_id) : null;
 
           if (!cleanName || cleanName.length < 2 || cleanName.length > 120) {
-            res.status(400).json({ error: 'Student full name must be between 2 and 120 characters.' });
+            res.status(400).json({ error: 'Patient full name must be between 2 and 120 characters.' });
             return;
           }
-          if (!normMatric || !/^[A-Z0-9]+\/\d{4}\/\d+$/.test(normMatric)) {
-            res.status(400).json({ error: 'Invalid matriculation number format.' });
+          if (!cleanPhone) {
+            res.status(400).json({ error: 'Patient phone number is required.' });
             return;
           }
-          if (
-            normMatric === SUPER_ADMIN_USERNAME ||
-            db.privileged_accounts.some((p) => normalizeMatricNumber(p.login_username) === normMatric)
-          ) {
-            res.status(403).json({ error: `${normMatric} is reserved for the Super Administrator.` });
+          if (cleanEmail && !VALID_EMAIL_REGEX.test(cleanEmail)) {
+            res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
             return;
           }
-          if (!cleanDept || !normalizedEmail || !VALID_EMAIL_REGEX.test(normalizedEmail)) {
-            res.status(400).json({ error: 'Valid academic department and student email are required.' });
-            return;
-          }
-          if (db.patients.some((p) => p.id !== pat.id && normalizeMatricNumber(p.matric_or_staff_id) === normMatric)) {
-            res.status(409).json({ error: `Matriculation number ${normMatric} belongs to another patient.` });
-            return;
-          }
-          if (db.users.some((u) => u.id !== pat.profile_id && u.email.toLowerCase() === normalizedEmail)) {
-            res.status(409).json({ error: 'Another account already uses this student email address.' });
+          if (cleanMemberId && db.patients.some((p) => p.id !== pat.id && normalizeCode(p.member_id) === cleanMemberId)) {
+            res.status(409).json({ error: `HMO / Member ID ${cleanMemberId} belongs to another patient file.` });
             return;
           }
 
           const now = new Date().toISOString();
-          const cleanPhone = phone ? String(phone).trim() : null;
-          const cleanGender = gender && ALLOWED_GENDERS.has(String(gender)) ? (String(gender) as 'Male' | 'Female' | 'Other') : null;
-          const cleanDob = date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null;
-          const cleanAddr = address ? String(address).trim() : null;
-
-          if (pat.profile_id) {
-            const linkedUser = db.users.find((u) => u.id === pat.profile_id);
-            if (linkedUser) {
-              linkedUser.full_name = cleanName;
-              linkedUser.email = normalizedEmail;
-              linkedUser.phone = cleanPhone;
-              linkedUser.gender = cleanGender;
-              linkedUser.date_of_birth = cleanDob;
-              linkedUser.address = cleanAddr;
-              linkedUser.updated_at = now;
-            }
-            const wl = db.group11_student_whitelist.find((w) => w.registered_user_id === pat.profile_id);
-            if (wl) {
-              wl.full_name = cleanName;
-              wl.matric_number = normMatric;
-              wl.department = cleanDept;
-            } else {
-              db.group11_student_whitelist.push({
-                id: crypto.randomUUID(),
-                full_name: cleanName,
-                matric_number: normMatric,
-                department: cleanDept,
-                is_registered: true,
-                registered_user_id: pat.profile_id,
-                created_at: now,
-                registered_at: now,
-              });
-            }
-          }
-
           pat.full_name = cleanName;
-          pat.email = normalizedEmail;
           pat.phone = cleanPhone;
-          pat.gender = cleanGender;
-          pat.date_of_birth = cleanDob;
-          pat.address = cleanAddr;
-          pat.matric_or_staff_id = normMatric;
-          pat.faculty_or_unit = cleanDept;
-          pat.blood_group = blood_group ? String(blood_group) : 'Unknown';
-          pat.genotype = genotype ? String(genotype) : 'Unknown';
+          pat.email = cleanEmail;
+          pat.patient_category = normalizePatientCategory(patient_category || pat.patient_category);
+          pat.member_id = cleanMemberId;
+          pat.clinic_unit = clinic_unit ? String(clinic_unit).trim() : pat.clinic_unit;
+          pat.gender = gender && ALLOWED_GENDERS.has(String(gender)) ? (String(gender) as 'Male' | 'Female' | 'Other') : null;
+          pat.date_of_birth = date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null;
+          pat.address = address ? String(address).trim() : null;
+          pat.blood_group = blood_group && ALLOWED_BLOOD_GROUPS.has(String(blood_group)) ? String(blood_group) : 'Unknown';
+          pat.genotype = genotype && ALLOWED_GENOTYPES.has(String(genotype)) ? String(genotype) : 'Unknown';
           pat.allergies = allergies ? String(allergies).trim() : 'None reported';
           pat.emergency_contact_name = emergency_contact_name ? String(emergency_contact_name).trim() : null;
           pat.emergency_contact_phone = emergency_contact_phone ? String(emergency_contact_phone).trim() : null;
@@ -2349,68 +2006,73 @@ async function startServer(): Promise<void> {
             actor_id: admin.id,
             actor_name: admin.full_name,
             actor_role: admin.role,
-            action: 'ADMIN_STUDENT_UPDATED',
+            action: 'ADMIN_PATIENT_UPDATED',
             entity_type: 'patient',
             entity_id: pat.hospital_number,
-            details: `Updated student profile for ${cleanName} (${normMatric}, ${cleanDept}).`,
+            details: `Updated clinical file for ${cleanName} (${pat.hospital_number}).`,
           });
           saveDb(db);
-          res.json({ ok: true, student: mapLocalStudent(pat) });
+          res.json({ ok: true, patient: mapManagedPatient(pat) });
           return;
         }
 
+        // POST: single patient registration OR bulk preview/import
         const action = String(req.body?.action || 'create').trim();
         if (action === 'bulk_preview' || action === 'bulk_import') {
           const rawRows = Array.isArray(req.body?.rows) ? (req.body.rows as Record<string, unknown>[]) : [];
           if (rawRows.length === 0) {
-            res.status(400).json({ error: 'Upload at least one student row before running bulk import.' });
+            res.status(400).json({ error: 'Upload at least one patient row before running bulk import.' });
             return;
           }
 
-          const seenMatrics = new Set<string>();
-          const seenEmails = new Set<string>();
+          const seenPhones = new Set<string>();
+          const seenMemberIds = new Set<string>();
+
           const evaluated = rawRows.map((row, idx) => {
-            const rowNum = Number(row.row_number) || idx + 1;
+            const rowNum = Number(row.row_number) || idx + 2;
             const cleanName = String(row.full_name || '').trim();
-            const normMatric = normalizeMatricNumber(row.matric_number);
-            const cleanDept = String(row.department || row.faculty_or_unit || '').trim();
-            const normalizedEmail = String(row.email || '').trim().toLowerCase();
-            const passStr = row.password ? String(row.password) : '';
+            const cleanPhone = String(row.phone || '').trim();
+            const normPhone = cleanPhone.replace(/\s+/g, '');
+            const cleanEmail = row.email ? String(row.email).trim().toLowerCase() : null;
+            const cleanMemberId = row.member_id ? normalizeCode(row.member_id) : null;
+            const cleanCategory = normalizePatientCategory(row.patient_category || 'Outpatient');
+            const cleanUnit = String(row.clinic_unit || 'General Outpatient (OPD)').trim() || 'General Outpatient (OPD)';
             const errors: string[] = [];
             let isDup = false;
 
             if (!cleanName || cleanName.length < 2 || cleanName.length > 120) {
               errors.push('Full name must be between 2 and 120 characters.');
             }
-            if (!normMatric || !/^[A-Z0-9]+\/\d{4}\/\d+$/.test(normMatric)) {
-              errors.push('Invalid matriculation number format.');
-            } else if (normMatric === SUPER_ADMIN_USERNAME) {
-              errors.push('ENG/2011/0001 is reserved for the Super Administrator.');
+            if (!cleanPhone || cleanPhone.length < 7) {
+              errors.push('Valid phone number is required.');
             } else if (
-              db.patients.some((p) => normalizeMatricNumber(p.matric_or_staff_id) === normMatric) ||
-              db.group11_student_whitelist.some(
-                (w) => normalizeMatricNumber(w.matric_number) === normMatric && (w.is_registered || w.registered_user_id)
+              db.patients.some(
+                (p) =>
+                  p.full_name.toLowerCase() === cleanName.toLowerCase() &&
+                  (p.phone || '').replace(/\s+/g, '') === normPhone
               )
             ) {
               isDup = true;
-              errors.push(`Matriculation number ${normMatric} already exists in database.`);
-            } else if (seenMatrics.has(normMatric)) {
+              errors.push(`Patient ${cleanName} (${cleanPhone}) already exists in clinic database.`);
+            } else if (seenPhones.has(`${cleanName.toLowerCase()}:${normPhone}`)) {
               isDup = true;
-              errors.push(`Duplicate matriculation number ${normMatric} within file.`);
+              errors.push(`Duplicate patient row (${cleanName} / ${cleanPhone}) in spreadsheet.`);
             }
-            if (normMatric) seenMatrics.add(normMatric);
+            if (cleanName && normPhone) seenPhones.add(`${cleanName.toLowerCase()}:${normPhone}`);
 
-            if (!cleanDept) errors.push('Academic department is required.');
-            if (!normalizedEmail || !VALID_EMAIL_REGEX.test(normalizedEmail)) {
-              errors.push('Valid student email is required.');
-            } else if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-              isDup = true;
-              errors.push(`Email ${normalizedEmail} already exists in database.`);
-            } else if (seenEmails.has(normalizedEmail)) {
-              isDup = true;
-              errors.push(`Duplicate email ${normalizedEmail} within file.`);
+            if (cleanEmail && !VALID_EMAIL_REGEX.test(cleanEmail)) {
+              errors.push('Invalid email address format.');
             }
-            if (normalizedEmail) seenEmails.add(normalizedEmail);
+            if (cleanMemberId) {
+              if (db.patients.some((p) => normalizeCode(p.member_id) === cleanMemberId)) {
+                isDup = true;
+                errors.push(`HMO / Member ID ${cleanMemberId} already exists in clinic database.`);
+              } else if (seenMemberIds.has(cleanMemberId)) {
+                isDup = true;
+                errors.push(`Duplicate HMO / Member ID ${cleanMemberId} within spreadsheet.`);
+              }
+              seenMemberIds.add(cleanMemberId);
+            }
 
             const cleanDob =
               row.date_of_birth && isValidCalendarDate(String(row.date_of_birth).trim())
@@ -2421,38 +2083,43 @@ async function startServer(): Promise<void> {
                 ? (String(row.gender).trim() as 'Male' | 'Female' | 'Other')
                 : null;
 
-            const status =
-              errors.length === 0 ? 'valid' : isDup ? 'duplicate' : 'invalid';
+            const status = errors.length === 0 ? 'valid' : isDup ? 'duplicate' : 'invalid';
 
             return {
               row_number: rowNum,
               status,
               errors,
-              rawPassword: passStr,
               normalized: {
                 full_name: cleanName,
-                matric_number: normMatric,
-                department: cleanDept,
-                email: normalizedEmail,
-                has_custom_password: Boolean(passStr.trim()),
-                phone: row.phone ? String(row.phone).trim() : null,
+                phone: cleanPhone,
+                email: cleanEmail,
+                patient_category: cleanCategory,
+                member_id: cleanMemberId,
+                clinic_unit: cleanUnit,
                 gender: cleanGender,
                 date_of_birth: cleanDob,
                 address: row.address ? String(row.address).trim() : null,
-                blood_group: row.blood_group && ALLOWED_BLOOD_GROUPS.has(String(row.blood_group)) ? String(row.blood_group) : 'Unknown',
-                genotype: row.genotype && ALLOWED_GENOTYPES.has(String(row.genotype)) ? String(row.genotype) : 'Unknown',
+                blood_group:
+                  row.blood_group && ALLOWED_BLOOD_GROUPS.has(String(row.blood_group))
+                    ? String(row.blood_group)
+                    : 'Unknown',
+                genotype:
+                  row.genotype && ALLOWED_GENOTYPES.has(String(row.genotype))
+                    ? String(row.genotype)
+                    : 'Unknown',
                 allergies: row.allergies ? String(row.allergies).trim() : 'None reported',
-                emergency_contact_name: row.emergency_contact_name ? String(row.emergency_contact_name).trim() : null,
-                emergency_contact_phone: row.emergency_contact_phone ? String(row.emergency_contact_phone).trim() : null,
+                emergency_contact_name: row.emergency_contact_name
+                  ? String(row.emergency_contact_name).trim()
+                  : null,
+                emergency_contact_phone: row.emergency_contact_phone
+                  ? String(row.emergency_contact_phone).trim()
+                  : null,
               },
             };
           });
 
           if (action === 'bulk_preview') {
-            res.json({
-              ok: true,
-              rows: evaluated.map(({ rawPassword: _pw, ...rest }) => rest),
-            });
+            res.json({ ok: true, rows: evaluated });
             return;
           }
 
@@ -2467,9 +2134,9 @@ async function startServer(): Promise<void> {
               results.push({
                 row_number: item.row_number,
                 full_name: item.normalized.full_name,
-                matric_number: item.normalized.matric_number,
-                email: item.normalized.email,
-                department: item.normalized.department,
+                phone: item.normalized.phone,
+                member_id: item.normalized.member_id,
+                clinic_unit: item.normalized.clinic_unit,
                 status: 'skipped_duplicate',
                 message: item.errors.join(' '),
               });
@@ -2480,9 +2147,9 @@ async function startServer(): Promise<void> {
               results.push({
                 row_number: item.row_number,
                 full_name: item.normalized.full_name,
-                matric_number: item.normalized.matric_number,
-                email: item.normalized.email,
-                department: item.normalized.department,
+                phone: item.normalized.phone,
+                member_id: item.normalized.member_id,
+                clinic_unit: item.normalized.clinic_unit,
                 status: 'failed',
                 message: item.errors.join(' '),
               });
@@ -2490,37 +2157,21 @@ async function startServer(): Promise<void> {
             }
 
             const now = new Date().toISOString();
-            const userId = crypto.randomUUID();
-            const assignedPassword = item.rawPassword.trim() || `Fudma!${crypto.randomBytes(4).toString('hex')}`;
-            const hospNum = `FUDMA-HC-26-${String(db.patients.length + 101).padStart(4, '0')}`;
-
-            db.users.unshift({
-              id: userId,
-              full_name: item.normalized.full_name,
-              email: item.normalized.email,
-              phone: item.normalized.phone,
-              gender: item.normalized.gender,
-              date_of_birth: item.normalized.date_of_birth,
-              address: item.normalized.address,
-              is_active: true,
-              role: 'patient',
-              password_hash: hashPassword(assignedPassword),
-              created_at: now,
-              updated_at: now,
-            });
+            const hospNum = nextHospitalNumber(db.patients);
             db.patients.unshift({
               id: crypto.randomUUID(),
-              profile_id: userId,
+              profile_id: null,
               hospital_number: hospNum,
-              matric_or_staff_id: item.normalized.matric_number,
-              patient_category: 'Student',
-              faculty_or_unit: item.normalized.department,
+              member_id: item.normalized.member_id,
+              patient_category: item.normalized.patient_category,
+              clinic_unit: item.normalized.clinic_unit,
               blood_group: item.normalized.blood_group,
               genotype: item.normalized.genotype,
               allergies: item.normalized.allergies,
               emergency_contact_name: item.normalized.emergency_contact_name,
               emergency_contact_phone: item.normalized.emergency_contact_phone,
               is_walk_in: false,
+              is_active: true,
               full_name: item.normalized.full_name,
               email: item.normalized.email,
               phone: item.normalized.phone,
@@ -2530,39 +2181,17 @@ async function startServer(): Promise<void> {
               created_at: now,
               updated_at: now,
             });
-            const existingWl = db.group11_student_whitelist.find(
-              (w) => normalizeMatricNumber(w.matric_number) === item.normalized.matric_number
-            );
-            if (existingWl) {
-              existingWl.full_name = item.normalized.full_name;
-              existingWl.department = item.normalized.department;
-              existingWl.is_registered = true;
-              existingWl.registered_user_id = userId;
-              existingWl.registered_at = now;
-            } else {
-              db.group11_student_whitelist.push({
-                id: crypto.randomUUID(),
-                full_name: item.normalized.full_name,
-                matric_number: item.normalized.matric_number,
-                department: item.normalized.department,
-                is_registered: true,
-                registered_user_id: userId,
-                created_at: now,
-                registered_at: now,
-              });
-            }
 
             createdCount += 1;
             results.push({
               row_number: item.row_number,
               full_name: item.normalized.full_name,
-              matric_number: item.normalized.matric_number,
-              email: item.normalized.email,
-              department: item.normalized.department,
+              phone: item.normalized.phone,
+              member_id: item.normalized.member_id,
+              clinic_unit: item.normalized.clinic_unit,
               status: 'created',
-              message: 'Student account created and synchronized.',
+              message: 'Patient clinical file created.',
               hospital_number: hospNum,
-              generated_password: assignedPassword,
             });
           }
 
@@ -2570,10 +2199,10 @@ async function startServer(): Promise<void> {
             actor_id: admin.id,
             actor_name: admin.full_name,
             actor_role: admin.role,
-            action: 'ADMIN_STUDENT_BULK_IMPORTED',
+            action: 'ADMIN_PATIENTS_BULK_IMPORTED',
             entity_type: 'patient',
             entity_id: `BATCH-${rawRows.length}`,
-            details: `Bulk student import completed: ${createdCount} created, ${skippedDupCount} duplicates skipped, ${failedCount} failed.`,
+            details: `Bulk patient import: ${createdCount} created, ${skippedDupCount} duplicates skipped, ${failedCount} failed.`,
           });
           saveDb(db);
           res.json({
@@ -2589,14 +2218,14 @@ async function startServer(): Promise<void> {
           return;
         }
 
+        // Single patient registration
         const {
           full_name,
-          matric_number,
-          department,
-          faculty_or_unit,
-          email,
-          password,
           phone,
+          email,
+          patient_category,
+          member_id,
+          clinic_unit,
           gender,
           date_of_birth,
           address,
@@ -2608,160 +2237,68 @@ async function startServer(): Promise<void> {
         } = req.body ?? {};
 
         const cleanName = String(full_name || '').trim();
-        const normMatric = normalizeMatricNumber(matric_number);
-        const cleanDept = String(department || faculty_or_unit || '').trim();
-        const normalizedEmail = String(email || '').trim().toLowerCase();
-        const passStr = String(password || '');
+        const cleanPhone = String(phone || '').trim();
+        const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+        const cleanMemberId = member_id ? normalizeCode(member_id) : null;
 
         if (!cleanName || cleanName.length < 2 || cleanName.length > 120) {
-          res.status(400).json({ error: 'Student full name must be between 2 and 120 characters.' });
+          res.status(400).json({ error: 'Patient full name must be between 2 and 120 characters.' });
           return;
         }
-        if (!normMatric || !/^[A-Z0-9]+\/\d{4}\/\d+$/.test(normMatric)) {
-          res.status(400).json({ error: 'Please enter a valid FUDMA matriculation number (e.g., ENG/2024/32094).' });
+        if (!cleanPhone) {
+          res.status(400).json({ error: 'Patient phone number is required.' });
           return;
         }
-        if (
-          normMatric === SUPER_ADMIN_USERNAME ||
-          db.privileged_accounts.some((p) => normalizeMatricNumber(p.login_username) === normMatric)
-        ) {
-          res.status(403).json({
-            error: `${normMatric} belongs to a privileged administrative identity and cannot be assigned to a student.`,
-          });
+        if (cleanEmail && !VALID_EMAIL_REGEX.test(cleanEmail)) {
+          res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
           return;
         }
-        if (!cleanDept) {
-          res.status(400).json({ error: 'Academic department / faculty is required.' });
-          return;
-        }
-        if (!normalizedEmail || !VALID_EMAIL_REGEX.test(normalizedEmail)) {
-          res.status(400).json({ error: 'Please enter a valid student email address.' });
-          return;
-        }
-        if (!passStr || passStr.length < 6 || passStr.length > 128) {
-          res.status(400).json({ error: 'Assigned student password must be between 6 and 128 characters.' });
-          return;
-        }
-        if (['123456', 'password', 'qwerty', '12345678', 'abcdef'].includes(passStr.toLowerCase())) {
-          res.status(400).json({ error: 'Please choose a stronger unique password for this student.' });
-          return;
-        }
-        if (gender && !ALLOWED_GENDERS.has(String(gender))) {
-          res.status(400).json({ error: 'Invalid gender selection.' });
-          return;
-        }
-        if (blood_group && !ALLOWED_BLOOD_GROUPS.has(String(blood_group))) {
-          res.status(400).json({ error: 'Invalid blood group selection.' });
-          return;
-        }
-        if (genotype && !ALLOWED_GENOTYPES.has(String(genotype))) {
-          res.status(400).json({ error: 'Invalid genotype selection.' });
-          return;
-        }
-        if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-          res.status(409).json({ error: 'An account with this student email address already exists.' });
-          return;
-        }
-        if (
-          db.patients.some((p) => normalizeMatricNumber(p.matric_or_staff_id) === normMatric) ||
-          db.group11_student_whitelist.some(
-            (w) => normalizeMatricNumber(w.matric_number) === normMatric && (w.is_registered || w.registered_user_id)
-          )
-        ) {
-          res.status(409).json({ error: `Matriculation number ${normMatric} is already registered in the portal.` });
+        if (cleanMemberId && db.patients.some((p) => normalizeCode(p.member_id) === cleanMemberId)) {
+          res.status(409).json({ error: `HMO / Member ID ${cleanMemberId} is already registered.` });
           return;
         }
 
         const now = new Date().toISOString();
-        const userId = crypto.randomUUID();
-        const cleanPhone = phone ? String(phone).trim() : null;
-        const cleanDob = date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null;
-        const cleanAddr = address ? String(address).trim() : null;
-
-        const studentUser: StoredUser = {
-          id: userId,
-          full_name: cleanName,
-          email: normalizedEmail,
-          phone: cleanPhone,
-          gender: gender || null,
-          date_of_birth: cleanDob,
-          address: cleanAddr,
-          is_active: true,
-          role: 'patient',
-          password_hash: hashPassword(passStr),
-          created_at: now,
-          updated_at: now,
-        };
-
-        const hospNum = `FUDMA-HC-26-${String(db.patients.length + 101).padStart(4, '0')}`;
-        const studentPatient = {
+        const hospNum = nextHospitalNumber(db.patients);
+        const newPatient: StoredPatient = {
           id: crypto.randomUUID(),
-          profile_id: userId,
+          profile_id: null,
           hospital_number: hospNum,
-          matric_or_staff_id: normMatric,
-          patient_category: 'Student' as const,
-          faculty_or_unit: cleanDept,
-          blood_group: blood_group || 'Unknown',
-          genotype: genotype || 'Unknown',
+          member_id: cleanMemberId,
+          patient_category: normalizePatientCategory(patient_category || 'Outpatient'),
+          clinic_unit: clinic_unit ? String(clinic_unit).trim() : 'General Outpatient (OPD)',
+          blood_group: blood_group && ALLOWED_BLOOD_GROUPS.has(String(blood_group)) ? String(blood_group) : 'Unknown',
+          genotype: genotype && ALLOWED_GENOTYPES.has(String(genotype)) ? String(genotype) : 'Unknown',
           allergies: allergies ? String(allergies).trim() : 'None reported',
           emergency_contact_name: emergency_contact_name ? String(emergency_contact_name).trim() : null,
           emergency_contact_phone: emergency_contact_phone ? String(emergency_contact_phone).trim() : null,
           is_walk_in: false,
+          is_active: true,
           full_name: cleanName,
-          email: normalizedEmail,
+          email: cleanEmail,
           phone: cleanPhone,
-          gender: studentUser.gender,
-          date_of_birth: cleanDob,
-          address: cleanAddr,
+          gender: gender && ALLOWED_GENDERS.has(String(gender)) ? (String(gender) as 'Male' | 'Female' | 'Other') : null,
+          date_of_birth: date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null,
+          address: address ? String(address).trim() : null,
           created_at: now,
           updated_at: now,
         };
 
-        const existingWl = db.group11_student_whitelist.find(
-          (w) => normalizeMatricNumber(w.matric_number) === normMatric
-        );
-        if (existingWl) {
-          existingWl.full_name = cleanName;
-          existingWl.department = cleanDept;
-          existingWl.is_registered = true;
-          existingWl.registered_user_id = userId;
-          existingWl.registered_at = now;
-        } else {
-          db.group11_student_whitelist.push({
-            id: crypto.randomUUID(),
-            full_name: cleanName,
-            matric_number: normMatric,
-            department: cleanDept,
-            is_registered: true,
-            registered_user_id: userId,
-            created_at: now,
-            registered_at: now,
-          });
-        }
-
-        db.users.unshift(studentUser);
-        db.patients.unshift(studentPatient);
-
-        addNotification(db, {
-          recipient_user_id: userId,
-          title: 'Welcome to FUDMA HEALTHCENTER',
-          message: `Your student portal account (${hospNum}) for ${normMatric} was provisioned by Super Administration.`,
-          category: 'account',
-        });
+        db.patients.unshift(newPatient);
         addActivityLog(db, {
           actor_id: admin.id,
           actor_name: admin.full_name,
           actor_role: admin.role,
-          action: 'ADMIN_STUDENT_CREATED',
+          action: 'ADMIN_PATIENT_CREATED',
           entity_type: 'patient',
           entity_id: hospNum,
-          details: `Provisioned & synced student portal account for ${cleanName} (${normMatric}, ${cleanDept}).`,
+          details: `Registered clinic patient file for ${cleanName} (${hospNum}).`,
         });
         saveDb(db);
 
         res.status(201).json({
           ok: true,
-          student: mapLocalStudent(studentPatient),
+          patient: mapManagedPatient(newPatient),
         });
       });
     });
@@ -2773,7 +2310,6 @@ async function startServer(): Promise<void> {
       res.end();
       return;
     }
-
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed. Use POST.' });
       return;
@@ -2783,90 +2319,92 @@ async function startServer(): Promise<void> {
       requireRole('admin', 'super_admin')(req, res, () => {
         const db = loadDb();
         const admin = req.currentUser!;
-    const {
-      full_name,
-      email,
-      password,
-      phone,
-      role,
-      department_id,
-      specialization,
-      consultation_room,
-    } = req.body ?? {};
+        const {
+          full_name,
+          email,
+          password,
+          phone,
+          role,
+          department_id,
+          specialization,
+          consultation_room,
+        } = req.body ?? {};
 
-    if (!full_name || !email || !password || !role) {
-      res.status(400).json({ error: 'Full name, email, temporary password, and role are required.' });
-      return;
-    }
-    if (role === 'super_admin') {
-      res.status(403).json({
-        error: 'Super Admin accounts cannot be created via general staff provisioning.',
-      });
-      return;
-    }
-    const validRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'admin'];
-    if (!validRoles.includes(role)) {
-      res.status(400).json({ error: 'Invalid staff role selected.' });
-      return;
-    }
-    if (role === 'admin' && admin.role !== 'super_admin') {
-      res.status(403).json({
-        error: 'Only the Super Administrator may provision System Administrator accounts.',
-      });
-      return;
-    }
+        if (!full_name || !email || !password || !role) {
+          res.status(400).json({ error: 'Full name, email, temporary password, and role are required.' });
+          return;
+        }
+        if (role === 'super_admin') {
+          res.status(403).json({
+            error: 'Super Admin accounts cannot be created via general staff provisioning.',
+          });
+          return;
+        }
+        const validRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'admin'];
+        if (!validRoles.includes(role)) {
+          res.status(400).json({ error: 'Invalid staff role selected.' });
+          return;
+        }
+        if (role === 'admin' && admin.role !== 'super_admin') {
+          res.status(403).json({
+            error: 'Only the Super Administrator may provision System Administrator accounts.',
+          });
+          return;
+        }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
-    if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
-      return;
-    }
+        const normalizedEmail = String(email).trim().toLowerCase();
+        if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+          res.status(409).json({ error: 'An account with this email already exists.' });
+          return;
+        }
 
-    const now = new Date().toISOString();
-    const userId = crypto.randomUUID();
-    const newStaff: StoredUser = {
-      id: userId,
-      full_name: String(full_name).trim(),
-      email: normalizedEmail,
-      phone: phone ? String(phone).trim() : null,
-      gender: null,
-      date_of_birth: null,
-      address: 'FUDMA Healthcenter Staff',
-      is_active: true,
-      role,
-      password_hash: hashPassword(String(password)),
-      created_at: now,
-      updated_at: now,
-    };
-    db.users.unshift(newStaff);
+        const now = new Date().toISOString();
+        const userId = crypto.randomUUID();
+        const newStaff: StoredUser = {
+          id: userId,
+          full_name: String(full_name).trim(),
+          email: normalizedEmail,
+          phone: phone ? String(phone).trim() : null,
+          gender: null,
+          date_of_birth: null,
+          address: 'MedCore Clinic Staff',
+          is_active: true,
+          role,
+          password_hash: hashPassword(String(password)),
+          created_at: now,
+          updated_at: now,
+        };
+        db.users.unshift(newStaff);
 
-    if (role === 'doctor') {
-      const deptId = department_id || db.departments[0]?.id;
-      db.doctors.push({
-        id: crypto.randomUUID(),
-        profile_id: userId,
-        department_id: deptId,
-        staff_code: `FUDMA-MD-${String(db.doctors.length + 1).padStart(3, '0')}`,
-        specialization: specialization ? String(specialization).trim() : 'General Medical Officer',
-        license_number: null,
-        consultation_room: consultation_room ? String(consultation_room).trim() : `Consult Room ${db.doctors.length + 1}`,
-        is_available: true,
-        created_at: now,
-        updated_at: now,
-      });
-    }
+        if (role === 'doctor') {
+          const deptId = department_id || db.departments[0]?.id;
+          db.doctors.push({
+            id: crypto.randomUUID(),
+            profile_id: userId,
+            department_id: deptId,
+            staff_code: `MC-MD-${String(db.doctors.length + 1).padStart(3, '0')}`,
+            specialization: specialization ? String(specialization).trim() : 'General Medical Officer',
+            license_number: null,
+            consultation_room: consultation_room
+              ? String(consultation_room).trim()
+              : `Consult Suite ${db.doctors.length + 1}`,
+            is_available: true,
+            created_at: now,
+            updated_at: now,
+          });
+        }
 
-    addActivityLog(db, {
-      actor_id: admin.id,
-      actor_name: admin.full_name,
-      actor_role: admin.role,
-      action: 'STAFF_CREATED',
-      entity_type: 'profile',
-      entity_id: normalizedEmail,
-      details: `Provisioned ${role} account for ${newStaff.full_name}.`,
-    });
-    saveDb(db);
-    res.status(201).json({ ok: true });
+        addActivityLog(db, {
+          actor_id: admin.id,
+          actor_name: admin.full_name,
+          actor_role: admin.role,
+          action: 'STAFF_CREATED',
+          entity_type: 'profile',
+          entity_id: normalizedEmail,
+          details: `Provisioned ${role} account for ${newStaff.full_name}.`,
+        });
+        saveDb(db);
+        res.status(201).json({ ok: true });
       });
     });
   });
@@ -2919,10 +2457,10 @@ async function startServer(): Promise<void> {
           id: crypto.randomUUID(),
           profile_id: target.id,
           department_id: db.departments[0]?.id || 'd1000000-0000-4000-8000-000000000001',
-          staff_code: `FUDMA-MD-${String(db.doctors.length + 1).padStart(3, '0')}`,
+          staff_code: `MC-MD-${String(db.doctors.length + 1).padStart(3, '0')}`,
           specialization: 'General Medical Officer',
           license_number: null,
-          consultation_room: `Consult Room ${db.doctors.length + 1}`,
+          consultation_room: `Consult Suite ${db.doctors.length + 1}`,
           is_available: true,
           created_at: now,
           updated_at: now,
@@ -3004,8 +2542,17 @@ async function startServer(): Promise<void> {
   app.patch('/api/admin/settings', requireAuth, requireRole('admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const admin = req.currentUser!;
-    const { clinic_hours, max_daily_appointments, allow_patient_cancellations, appointment_slot_minutes } = req.body ?? {};
+    const {
+      hospital_name,
+      clinic_hours,
+      max_daily_appointments,
+      allow_patient_cancellations,
+      appointment_slot_minutes,
+    } = req.body ?? {};
 
+    if (hospital_name && String(hospital_name).trim()) {
+      db.system_settings.hospital_name = String(hospital_name).trim();
+    }
     if (clinic_hours) db.system_settings.clinic_hours = String(clinic_hours).trim();
     if (max_daily_appointments !== undefined) {
       db.system_settings.max_daily_appointments = Math.max(10, Number(max_daily_appointments));
@@ -3025,7 +2572,7 @@ async function startServer(): Promise<void> {
       action: 'SETTINGS_UPDATED',
       entity_type: 'system_settings',
       entity_id: db.system_settings.id,
-      details: 'Updated hospital scheduling and policy settings.',
+      details: 'Updated clinic branding and scheduling settings.',
     });
     saveDb(db);
     res.json({ settings: db.system_settings });
@@ -3068,11 +2615,11 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`MedCore HMS server running on http://0.0.0.0:${PORT}`);
+    console.log(`MedCore Clinic server running on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start MedCore HMS server:', err);
+  console.error('Failed to start MedCore Clinic server:', err);
   process.exit(1);
 });

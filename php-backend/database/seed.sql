@@ -26,4 +26,4 @@ INSERT IGNORE INTO `medications` (`id`, `name`, `generic_name`, `category`, `dos
   ('med-0008', 'Cetirizine', 'Cetirizine HCl', 'Antihistamine', 'Tablet', '10mg', 150, 25, '2027-12-31', 600.00);
 
 INSERT IGNORE INTO `system_settings` (`id`, `hospital_name`, `emergency_phone`, `clinic_hours`, `announcement`) VALUES
-  (1, 'MedCore General Hospital', '+234 800 555 0199', 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient', 'Digital outpatient triage, laboratory reporting, and pharmacy inventory tracking are active across all departments.');
+  (1, 'MedCore Private Clinic', '+234 800 555 0199', 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient', 'Digital outpatient triage, laboratory reporting, and pharmacy inventory tracking are active across all departments.');

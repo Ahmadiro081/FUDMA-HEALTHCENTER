@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS `departments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 2. Users (Patients, Clinical Staff, Administrators)
+-- 2. Users (Clinic Staff & Administrators)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `users` (
   `id` CHAR(36) NOT NULL,
@@ -62,14 +62,13 @@ CREATE TABLE IF NOT EXISTS `users` (
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `patients` (
   `id` CHAR(36) NOT NULL,
-  `user_id` CHAR(36) NULL,
   `hospital_number` VARCHAR(48) NOT NULL,
   `full_name` VARCHAR(160) NOT NULL,
   `email` VARCHAR(190) NULL,
   `phone` VARCHAR(40) NOT NULL DEFAULT '',
-  `patient_category` ENUM('Outpatient', 'Corporate / HMO', 'Inpatient', 'Student', 'Staff', 'Walk-in') NOT NULL DEFAULT 'Outpatient',
-  `identifier_code` VARCHAR(80) NULL,
-  `department_or_unit` VARCHAR(140) NULL,
+  `patient_category` ENUM('Outpatient', 'Corporate / HMO', 'Inpatient', 'Private / Family', 'Walk-in') NOT NULL DEFAULT 'Outpatient',
+  `member_id` VARCHAR(80) NULL,
+  `clinic_unit` VARCHAR(140) NULL,
   `gender` VARCHAR(24) NULL,
   `date_of_birth` DATE NULL,
   `blood_group` VARCHAR(12) NOT NULL DEFAULT 'Unknown',
@@ -78,17 +77,15 @@ CREATE TABLE IF NOT EXISTS `patients` (
   `emergency_contact_name` VARCHAR(140) NULL,
   `emergency_contact_phone` VARCHAR(40) NULL,
   `address` VARCHAR(255) NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_patients_hospital_number` (`hospital_number`),
-  UNIQUE KEY `uq_patients_user_id` (`user_id`),
-  UNIQUE KEY `uq_patients_identifier_code` (`identifier_code`),
+  UNIQUE KEY `uq_patients_member_id` (`member_id`),
   KEY `idx_patients_full_name` (`full_name`),
   KEY `idx_patients_category` (`patient_category`),
-  CONSTRAINT `fk_patients_user`
-    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
-    ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_patients_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -349,7 +346,7 @@ CREATE TABLE IF NOT EXISTS `pharmacy_dispensing` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 10. Notifications, Audit Logs, Settings & Commercial Demo Leads
+-- 10. Notifications, Audit Logs & Clinic Settings
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `notifications` (
   `id` CHAR(36) NOT NULL,

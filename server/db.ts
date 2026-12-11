@@ -11,6 +11,7 @@ import type {
   LaboratoryRequest,
   LaboratoryResult,
   Medication,
+  PatientCategory,
   PatientRecord,
   PatientVital,
   PharmacyDispensing,
@@ -43,15 +44,16 @@ export interface StoredPatient {
   id: string;
   profile_id: string | null;
   hospital_number: string;
-  matric_or_staff_id: string | null;
-  patient_category: 'Student' | 'Staff' | 'Dependent' | 'Community';
-  faculty_or_unit: string | null;
+  member_id: string | null;
+  patient_category: PatientCategory;
+  clinic_unit: string | null;
   blood_group: string | null;
   genotype: string | null;
   allergies: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   is_walk_in: boolean;
+  is_active: boolean;
   full_name: string;
   email: string | null;
   phone: string | null;
@@ -74,17 +76,6 @@ export interface StoredPrescription {
   updated_at: string;
 }
 
-export interface Group11WhitelistEntry {
-  id: string;
-  full_name: string;
-  matric_number: string;
-  department: string;
-  is_registered: boolean;
-  registered_user_id: string | null;
-  created_at: string;
-  registered_at: string | null;
-}
-
 export interface PrivilegedAccountEntry {
   id: string;
   user_id: string;
@@ -92,18 +83,6 @@ export interface PrivilegedAccountEntry {
   role: 'super_admin';
   account_type: string;
   is_immutable: boolean;
-  created_at: string;
-}
-
-export interface DemoRequestRecord {
-  id: string;
-  facility_name: string;
-  contact_name: string;
-  email: string;
-  phone: string;
-  plan_tier: string;
-  deployment_mode: string;
-  notes: string | null;
   created_at: string;
 }
 
@@ -124,75 +103,18 @@ export interface DatabaseState {
   notifications: AppNotification[];
   activity_logs: ActivityLog[];
   system_settings: SystemSettings;
-  group11_student_whitelist: Group11WhitelistEntry[];
   privileged_accounts: PrivilegedAccountEntry[];
-  demo_requests: DemoRequestRecord[];
 }
 
-export function normalizeMatricNumber(value: unknown): string {
+export function normalizeCode(value: unknown): string {
   return String(value ?? '')
     .trim()
     .replace(/\s+/g, '')
     .toUpperCase();
 }
 
-export function createGroup11WhitelistSeed(now = isoNow()): Group11WhitelistEntry[] {
-  return [
-    {
-      id: 'g11-0001-0000-4000-8000-000000000001',
-      full_name: 'SALISU ABUBAKAR BAKORI',
-      matric_number: 'ENG/2024/32094',
-      department: 'Civil Engineering',
-      is_registered: false,
-      registered_user_id: null,
-      created_at: now,
-      registered_at: null,
-    },
-    {
-      id: 'g11-0002-0000-4000-8000-000000000002',
-      full_name: 'ABDULHAKEEM FARUK OLANIYI',
-      matric_number: 'ENG/2024/31802',
-      department: 'Mechanical Engineering',
-      is_registered: false,
-      registered_user_id: null,
-      created_at: now,
-      registered_at: null,
-    },
-    {
-      id: 'g11-0003-0000-4000-8000-000000000003',
-      full_name: 'ALI EZEKIEL ENEOJO',
-      matric_number: 'ENG/2024/31820',
-      department: 'Civil Engineering',
-      is_registered: false,
-      registered_user_id: null,
-      created_at: now,
-      registered_at: null,
-    },
-    {
-      id: 'g11-0004-0000-4000-8000-000000000004',
-      full_name: 'MUHAMMAD RAJI ABDULMUHAIMIN',
-      matric_number: 'ENG/2024/31747',
-      department: 'Mechatronics Engineering',
-      is_registered: false,
-      registered_user_id: null,
-      created_at: now,
-      registered_at: null,
-    },
-    {
-      id: 'g11-0005-0000-4000-8000-000000000005',
-      full_name: 'MOHAMMED MANDAJUMA IBRAHIM',
-      matric_number: 'ENG/2024/31911',
-      department: 'Mechanical Engineering',
-      is_registered: false,
-      registered_user_id: null,
-      created_at: now,
-      registered_at: null,
-    },
-  ];
-}
-
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'medcore_hms.json');
+const DB_FILE = path.join(DATA_DIR, 'medcore_clinic.json');
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -220,17 +142,6 @@ function todayDateStr(offsetDays = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
-export const DEMO_USER_IDS = new Set([
-  'u1000000-0000-4000-8000-000000000001',
-  'u1000000-0000-4000-8000-000000000002',
-  'u1000000-0000-4000-8000-000000000003',
-  'u1000000-0000-4000-8000-000000000004',
-  'u1000000-0000-4000-8000-000000000005',
-  'u1000000-0000-4000-8000-000000000006',
-  'u1000000-0000-4000-8000-000000000007',
-  'u1000000-0000-4000-8000-000000000008',
-]);
-
 function createInitialSeed(): DatabaseState {
   const now = isoNow();
   const isProd = process.env.NODE_ENV === 'production';
@@ -238,28 +149,29 @@ function createInitialSeed(): DatabaseState {
   const tomorrow = todayDateStr(1);
   const yesterday = todayDateStr(-1);
 
-  const deptGopdId = 'd1000000-0000-4000-8000-000000000001';
+  const deptOpdId = 'd1000000-0000-4000-8000-000000000001';
   const deptNursId = 'd1000000-0000-4000-8000-000000000002';
   const deptLabsId = 'd1000000-0000-4000-8000-000000000003';
   const deptPharId = 'd1000000-0000-4000-8000-000000000004';
-  const deptMwpcId = 'd1000000-0000-4000-8000-000000000005';
+  const deptMedId = 'd1000000-0000-4000-8000-000000000005';
+  const deptMchId = 'd1000000-0000-4000-8000-000000000006';
 
   const departments: Department[] = [
     {
-      id: deptGopdId,
-      name: 'General Outpatient & Family Medicine',
-      code: 'GOPD',
-      description: 'Primary university healthcare, acute illness consultation, and general medical reviews.',
-      location: 'Ground Floor, Block A',
+      id: deptOpdId,
+      name: 'General Outpatient (OPD)',
+      code: 'OPD',
+      description: 'Primary private clinic consultations, acute care visits, and family medicine reviews.',
+      location: 'Ground Floor, Wing A',
       is_active: true,
       created_at: now,
       updated_at: now,
     },
     {
       id: deptNursId,
-      name: 'Nursing & Triage Station',
+      name: 'Nursing & Reception Triage',
       code: 'NURS',
-      description: 'Patient arrival verification, vital signs assessment, and clinical queue allocation.',
+      description: 'Front-desk check-in, vital signs assessment, and clinical doctor queue allocation.',
       location: 'Main Reception Hall',
       is_active: true,
       created_at: now,
@@ -267,30 +179,40 @@ function createInitialSeed(): DatabaseState {
     },
     {
       id: deptLabsId,
-      name: 'Medical Laboratory Services',
-      code: 'LABS',
-      description: 'Hematology, malaria parasitology, clinical chemistry, and microbiology diagnostics.',
-      location: 'Wing B, Diagnostics',
+      name: 'Medical Diagnostics Lab',
+      code: 'LAB',
+      description: 'Hematology, clinical chemistry, malaria parasitology, and microbiology testing.',
+      location: 'First Floor, Diagnostic Wing',
       is_active: true,
       created_at: now,
       updated_at: now,
     },
     {
       id: deptPharId,
-      name: 'Hospital Pharmacy & Dispensary',
-      code: 'PHAR',
-      description: 'Prescription verification, medication dispensing, and inventory control.',
+      name: 'Clinic Pharmacy & Dispensary',
+      code: 'PHARM',
+      description: 'Prescription verification, controlled dispensing, and live medication stock control.',
       location: 'Ground Floor, Wing C',
       is_active: true,
       created_at: now,
       updated_at: now,
     },
     {
-      id: deptMwpcId,
-      name: 'Preventive & Student Wellness Clinic',
-      code: 'MWPC',
-      description: 'Campus health screenings, immunizations, and routine chronic care follow-ups.',
-      location: 'First Floor, Block A',
+      id: deptMedId,
+      name: 'Internal Medicine',
+      code: 'MED',
+      description: 'Chronic care management for hypertension, diabetes, cardiology, and preventive wellness.',
+      location: 'First Floor, Wing B',
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: deptMchId,
+      name: 'Maternal & Child Health',
+      code: 'MCH',
+      description: 'Antenatal care, pediatric consultations, immunization, and postnatal reviews.',
+      location: 'Second Floor, East Wing',
       is_active: true,
       created_at: now,
       updated_at: now,
@@ -299,9 +221,9 @@ function createInitialSeed(): DatabaseState {
 
   const system_settings: SystemSettings = {
     id: 'set10000-0000-4000-8000-000000000001',
-    hospital_name: 'MedCore General Hospital',
-    institution_name: 'MedCore Healthcare Systems',
-    clinic_hours: '08:00 - 18:00 (24/7 Emergency Triage)',
+    hospital_name: 'MedCore Private Clinic',
+    institution_name: 'MedCore Clinic Management Suite',
+    clinic_hours: '08:00 - 20:00 (24/7 Urgent Care & Triage)',
     max_daily_appointments: 150,
     allow_patient_cancellations: true,
     appointment_slot_minutes: 30,
@@ -315,14 +237,14 @@ function createInitialSeed(): DatabaseState {
     if (initAdminEmail && initAdminPassword && initAdminPassword.length >= 12) {
       prodUsers.push({
         id: crypto.randomUUID(),
-        full_name: process.env.INITIAL_ADMIN_NAME?.trim() || 'System Administrator',
+        full_name: process.env.INITIAL_ADMIN_NAME?.trim() || 'Clinic Administrator',
         email: initAdminEmail,
         phone: null,
         gender: null,
         date_of_birth: null,
-        address: 'FUDMA Healthcenter Administration',
+        address: 'Clinic Administration Suite',
         is_active: true,
-        role: 'admin',
+        role: 'super_admin',
         password_hash: hashPassword(initAdminPassword),
         created_at: now,
         updated_at: now,
@@ -345,9 +267,7 @@ function createInitialSeed(): DatabaseState {
       notifications: [],
       activity_logs: [],
       system_settings,
-      group11_student_whitelist: createGroup11WhitelistSeed(now),
       privileged_accounts: [],
-      demo_requests: [],
     };
   }
 
@@ -359,18 +279,16 @@ function createInitialSeed(): DatabaseState {
   const uNurseId = 'u1000000-0000-4000-8000-000000000004';
   const uLabId = 'u1000000-0000-4000-8000-000000000005';
   const uPharmId = 'u1000000-0000-4000-8000-000000000006';
-  const uPat1Id = 'u1000000-0000-4000-8000-000000000007';
-  const uPat2Id = 'u1000000-0000-4000-8000-000000000008';
 
   const users: StoredUser[] = [
     {
       id: uAdminId,
-      full_name: 'Alh. Ibrahim Dikko',
+      full_name: 'Dr. Ibrahim Dikko',
       email: 'admin@medcorehms.com',
       phone: '+234 803 410 1100',
       gender: 'Male',
       date_of_birth: '1978-04-12',
-      address: 'MedCore General Hospital Admin Wing',
+      address: 'Admin Wing, MedCore Private Clinic',
       is_active: true,
       role: 'super_admin',
       password_hash: defaultPassHash,
@@ -384,7 +302,7 @@ function createInitialSeed(): DatabaseState {
       phone: '+234 806 221 4401',
       gender: 'Female',
       date_of_birth: '1984-09-18',
-      address: 'Consulting Suite 1, MedCore General Hospital',
+      address: 'Consulting Suite 1, MedCore Private Clinic',
       is_active: true,
       role: 'doctor',
       password_hash: defaultPassHash,
@@ -398,7 +316,7 @@ function createInitialSeed(): DatabaseState {
       phone: '+234 805 712 8890',
       gender: 'Male',
       date_of_birth: '1981-02-07',
-      address: 'Consulting Suite 2, MedCore General Hospital',
+      address: 'Consulting Suite 2, MedCore Private Clinic',
       is_active: true,
       role: 'doctor',
       password_hash: defaultPassHash,
@@ -447,34 +365,6 @@ function createInitialSeed(): DatabaseState {
       created_at: now,
       updated_at: now,
     },
-    {
-      id: uPat1Id,
-      full_name: 'Abubakar Sadiq Umar',
-      email: 'patient@medcorehms.com',
-      phone: '+234 814 602 9912',
-      gender: 'Male',
-      date_of_birth: '1996-05-14',
-      address: 'Plot 14, Ahmadu Bello Way',
-      is_active: true,
-      role: 'patient',
-      password_hash: defaultPassHash,
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: uPat2Id,
-      full_name: 'Hauwa Aliyu Danjuma',
-      email: 'hauwa.aliyu@medcorehms.com',
-      phone: '+234 816 204 5109',
-      gender: 'Female',
-      date_of_birth: '1998-08-21',
-      address: 'No. 8 Unity Crescent, GRA',
-      is_active: true,
-      role: 'patient',
-      password_hash: defaultPassHash,
-      created_at: now,
-      updated_at: now,
-    },
   ];
 
   const doc1Id = 'doc10000-0000-4000-8000-000000000001';
@@ -484,11 +374,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: doc1Id,
       profile_id: uDoc1Id,
-      department_id: deptGopdId,
-      staff_code: 'FUDMA-MD-001',
+      department_id: deptOpdId,
+      staff_code: 'MC-MD-001',
       specialization: 'Family & General Medicine',
       license_number: 'MDCN/R/44812',
-      consultation_room: 'Consult Room 1',
+      consultation_room: 'Consult Suite 1',
       is_available: true,
       created_at: now,
       updated_at: now,
@@ -496,11 +386,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: doc2Id,
       profile_id: uDoc2Id,
-      department_id: deptMwpcId,
-      staff_code: 'FUDMA-MD-002',
-      specialization: 'Internal Medicine & Wellness',
+      department_id: deptMedId,
+      staff_code: 'MC-MD-002',
+      specialization: 'Internal Medicine & Cardiology',
       license_number: 'MDCN/R/39105',
-      consultation_room: 'Consult Room 2',
+      consultation_room: 'Consult Suite 2',
       is_available: true,
       created_at: now,
       updated_at: now,
@@ -510,71 +400,98 @@ function createInitialSeed(): DatabaseState {
   const pat1Id = 'pat10000-0000-4000-8000-000000000001';
   const pat2Id = 'pat10000-0000-4000-8000-000000000002';
   const pat3Id = 'pat10000-0000-4000-8000-000000000003';
+  const pat4Id = 'pat10000-0000-4000-8000-000000000004';
 
   const patients: StoredPatient[] = [
     {
       id: pat1Id,
-      profile_id: uPat1Id,
-      hospital_number: 'FUDMA-HC-24-0101',
-      matric_or_staff_id: 'CSC/2022/0184',
-      patient_category: 'Student',
-      faculty_or_unit: 'Faculty of Computing',
+      profile_id: null,
+      hospital_number: 'MC-2026-0101',
+      member_id: 'AXA-44812',
+      patient_category: 'Corporate / HMO',
+      clinic_unit: 'General Outpatient (OPD)',
       blood_group: 'O+',
       genotype: 'AA',
       allergies: 'None known',
       emergency_contact_name: 'Umar Farouk',
       emergency_contact_phone: '+234 803 111 2244',
       is_walk_in: false,
+      is_active: true,
       full_name: 'Abubakar Sadiq Umar',
-      email: 'patient@fudma.edu.ng',
+      email: 'abubakar.umar@example.com',
       phone: '+234 814 602 9912',
       gender: 'Male',
-      date_of_birth: '2003-05-14',
-      address: 'Male Hostel Block C, Room 14, FUDMA Main Campus',
+      date_of_birth: '1994-05-14',
+      address: '14 Ahmadu Bello Way, Victoria District',
       created_at: now,
       updated_at: now,
     },
     {
       id: pat2Id,
-      profile_id: uPat2Id,
-      hospital_number: 'FUDMA-HC-24-0102',
-      matric_or_staff_id: 'BIO/2023/0042',
-      patient_category: 'Student',
-      faculty_or_unit: 'Faculty of Life Sciences',
+      profile_id: null,
+      hospital_number: 'MC-2026-0102',
+      member_id: 'HYGEIA-90214',
+      patient_category: 'Corporate / HMO',
+      clinic_unit: 'Maternal & Child Health',
       blood_group: 'A+',
       genotype: 'AS',
       allergies: 'Sulfonamides',
       emergency_contact_name: 'Aliyu Danjuma',
       emergency_contact_phone: '+234 802 445 8871',
       is_walk_in: false,
+      is_active: true,
       full_name: 'Hauwa Aliyu Danjuma',
-      email: 'hauwa.aliyu@fudma.edu.ng',
+      email: 'hauwa.danjuma@example.com',
       phone: '+234 816 204 5109',
       gender: 'Female',
-      date_of_birth: '2004-08-21',
-      address: 'Female Hostel Block B, Room 08, FUDMA Main Campus',
+      date_of_birth: '1992-08-21',
+      address: '8 Unity Crescent, GRA',
       created_at: now,
       updated_at: now,
     },
     {
       id: pat3Id,
       profile_id: null,
-      hospital_number: 'FUDMA-HC-24-0103',
-      matric_or_staff_id: 'FUDMA/STF/0892',
-      patient_category: 'Staff',
-      faculty_or_unit: 'Registry & Academic Affairs',
+      hospital_number: 'MC-2026-0103',
+      member_id: null,
+      patient_category: 'Private / Family',
+      clinic_unit: 'Internal Medicine',
       blood_group: 'B+',
       genotype: 'AA',
       allergies: 'Penicillin mild rash',
       emergency_contact_name: 'Maryam Sani',
       emergency_contact_phone: '+234 805 667 9031',
       is_walk_in: true,
+      is_active: true,
       full_name: 'Sani Mohammed Kankia',
-      email: 'sani.kankia@fudma.edu.ng',
+      email: 'sani.kankia@example.com',
       phone: '+234 803 771 4208',
       gender: 'Male',
       date_of_birth: '1979-12-03',
-      address: 'Senior Staff Quarters, Dutsin-Ma',
+      address: '27 Parkview Estate, Central District',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: pat4Id,
+      profile_id: null,
+      hospital_number: 'MC-2026-0104',
+      member_id: 'RELIANCE-33108',
+      patient_category: 'Outpatient',
+      clinic_unit: 'General Outpatient (OPD)',
+      blood_group: 'O-',
+      genotype: 'AA',
+      allergies: 'None known',
+      emergency_contact_name: 'Chidi Okafor',
+      emergency_contact_phone: '+234 809 124 8810',
+      is_walk_in: false,
+      is_active: true,
+      full_name: 'Ngozi Chidinma Okafor',
+      email: 'ngozi.okafor@example.com',
+      phone: '+234 809 124 8809',
+      gender: 'Female',
+      date_of_birth: '1988-03-19',
+      address: '5 Palm Grove Close, Ikeja',
       created_at: now,
       updated_at: now,
     },
@@ -590,7 +507,7 @@ function createInitialSeed(): DatabaseState {
       id: appt1Id,
       appointment_code: 'APT-2026-1001',
       patient_id: pat1Id,
-      department_id: deptGopdId,
+      department_id: deptOpdId,
       doctor_id: doc1Id,
       consultation_category: 'General Consultation',
       appointment_date: yesterday,
@@ -608,7 +525,7 @@ function createInitialSeed(): DatabaseState {
       id: appt2Id,
       appointment_code: 'APT-2026-1002',
       patient_id: pat2Id,
-      department_id: deptGopdId,
+      department_id: deptOpdId,
       doctor_id: doc1Id,
       consultation_category: 'General Consultation',
       appointment_date: today,
@@ -618,7 +535,7 @@ function createInitialSeed(): DatabaseState {
       queue_number: 2,
       checked_in_at: now,
       checked_in_by: uNurseId,
-      notes: 'Vitals logged at Nursing Station; queued for Consult Room 1.',
+      notes: 'Vitals logged at Nursing Station; queued for Consult Suite 1.',
       created_at: now,
       updated_at: now,
     },
@@ -626,7 +543,7 @@ function createInitialSeed(): DatabaseState {
       id: appt3Id,
       appointment_code: 'APT-2026-1003',
       patient_id: pat3Id,
-      department_id: deptMwpcId,
+      department_id: deptMedId,
       doctor_id: doc2Id,
       consultation_category: 'Hypertension & Chronic Review',
       appointment_date: today,
@@ -636,20 +553,20 @@ function createInitialSeed(): DatabaseState {
       queue_number: 3,
       checked_in_at: now,
       checked_in_by: uNurseId,
-      notes: 'Patient currently in Consult Room 2.',
+      notes: 'Patient currently in Consult Suite 2.',
       created_at: now,
       updated_at: now,
     },
     {
       id: appt4Id,
       appointment_code: 'APT-2026-1004',
-      patient_id: pat1Id,
-      department_id: deptMwpcId,
+      patient_id: pat4Id,
+      department_id: deptMedId,
       doctor_id: null,
-      consultation_category: 'Student Wellness & Medical Screening',
+      consultation_category: 'Executive Wellness Screening',
       appointment_date: tomorrow,
       appointment_time: '09:00',
-      reason: 'Follow-up post-malaria recovery review and fitness clearance.',
+      reason: 'Annual HMO preventive health check and laboratory screening.',
       status: 'Booked',
       queue_number: null,
       checked_in_at: null,
@@ -671,9 +588,9 @@ function createInitialSeed(): DatabaseState {
       pulse_bpm: 94,
       respiratory_rate: 20,
       spo2_percent: 98,
-      weight_kg: 66.5,
-      height_cm: 174,
-      triage_notes: 'Febrile on arrival; hydrated verbally.',
+      weight_kg: 71.5,
+      height_cm: 176,
+      triage_notes: 'Febrile on arrival; hydrated orally.',
       priority: 'Urgent',
       created_at: now,
       updated_at: now,
@@ -688,8 +605,8 @@ function createInitialSeed(): DatabaseState {
       pulse_bpm: 86,
       respiratory_rate: 18,
       spo2_percent: 99,
-      weight_kg: 58.2,
-      height_cm: 164,
+      weight_kg: 62.0,
+      height_cm: 165,
       triage_notes: 'Alert and oriented; mild pharyngeal discomfort noted.',
       priority: 'Normal',
       created_at: now,
@@ -728,7 +645,7 @@ function createInitialSeed(): DatabaseState {
       diagnosis: 'Uncomplicated Malaria (Confirmed)',
       treatment_plan: 'Complete 3-day Artemether/Lumefantrine course, oral hydration, antipyretic PRN.',
       follow_up_date: tomorrow,
-      follow_up_notes: 'Return to Wellness Clinic if fever persists beyond 48 hours.',
+      follow_up_notes: 'Return to Outpatient Clinic if fever persists beyond 48 hours.',
       status: 'Completed',
       created_at: now,
       updated_at: now,
@@ -743,7 +660,7 @@ function createInitialSeed(): DatabaseState {
       diagnosis: 'Essential Hypertension (Controlled)',
       treatment_plan: 'Continue Amlodipine 5mg OD; await fasting blood sugar & lipid panel.',
       follow_up_date: todayDateStr(30),
-      follow_up_notes: 'Review lab results once submitted by Medical Laboratory.',
+      follow_up_notes: 'Review lab results once submitted by Medical Diagnostics Lab.',
       status: 'Awaiting Lab',
       created_at: now,
       updated_at: now,
@@ -777,7 +694,7 @@ function createInitialSeed(): DatabaseState {
       doctor_id: doc2Id,
       test_name: 'Fasting Blood Glucose & Lipid Profile',
       test_category: 'Clinical Chemistry',
-      clinical_notes: 'Routine quarterly metabolic check for hypertensive staff patient.',
+      clinical_notes: 'Routine quarterly metabolic check for hypertensive outpatient.',
       urgency: 'Routine',
       status: 'Pending',
       assigned_lab_staff: null,
@@ -846,7 +763,7 @@ function createInitialSeed(): DatabaseState {
     {
       id: med3Id,
       sku: 'MED-003',
-      name: 'Emzor Paracetamol 500mg',
+      name: 'Paracetamol 500mg',
       generic_name: 'Acetaminophen',
       category: 'Analgesic',
       dosage_form: 'Tablet',
@@ -946,7 +863,7 @@ function createInitialSeed(): DatabaseState {
       patient_id: pat1Id,
       doctor_id: doc1Id,
       status: 'Dispensed',
-      pharmacist_notes: 'Counseled student on taking Coartem with a light meal.',
+      pharmacist_notes: 'Counseled patient on taking Coartem with a light meal.',
       created_at: now,
       updated_at: now,
     },
@@ -983,7 +900,7 @@ function createInitialSeed(): DatabaseState {
       id: 'rxi10000-0000-4000-8000-000000000002',
       prescription_id: rx1Id,
       medication_id: med3Id,
-      medication_name: 'Emzor Paracetamol 500mg',
+      medication_name: 'Paracetamol 500mg',
       dosage: '1000mg (2 tabs)',
       frequency: 'Every 8 hours PRN',
       duration: '3 days',
@@ -1026,28 +943,17 @@ function createInitialSeed(): DatabaseState {
   const notifications: AppNotification[] = [
     {
       id: 'not10000-0000-4000-8000-000000000001',
-      recipient_user_id: uPat1Id,
-      recipient_role: null,
-      title: 'Laboratory Results Reviewed',
-      message: 'Your Malaria Parasite & PCV results for APT-2026-1001 have been reviewed by Dr. Amina Bello-Sani.',
-      category: 'laboratory',
-      reference_id: labReq1Id,
+      recipient_user_id: null,
+      recipient_role: 'doctor',
+      title: 'Patient Ready in Waiting Queue',
+      message: 'Hauwa Aliyu Danjuma (APT-2026-1002, Queue #2) completed nursing triage.',
+      category: 'queue',
+      reference_id: appt2Id,
       is_read: false,
       created_at: now,
     },
     {
       id: 'not10000-0000-4000-8000-000000000002',
-      recipient_user_id: uPat1Id,
-      recipient_role: null,
-      title: 'Appointment Scheduled',
-      message: 'Your follow-up wellness appointment APT-2026-1004 is booked for tomorrow at 09:00.',
-      category: 'appointment',
-      reference_id: appt4Id,
-      is_read: false,
-      created_at: now,
-    },
-    {
-      id: 'not10000-0000-4000-8000-000000000003',
       recipient_user_id: null,
       recipient_role: 'lab',
       title: 'New Laboratory Request',
@@ -1058,7 +964,7 @@ function createInitialSeed(): DatabaseState {
       created_at: now,
     },
     {
-      id: 'not10000-0000-4000-8000-000000000004',
+      id: 'not10000-0000-4000-8000-000000000003',
       recipient_user_id: null,
       recipient_role: 'pharmacy',
       title: 'Pending Prescription Queue',
@@ -1101,7 +1007,7 @@ function createInitialSeed(): DatabaseState {
       action: 'PRESCRIPTION_DISPENSED',
       entity_type: 'prescription',
       entity_id: 'RX-2026-0801',
-      details: 'Dispensed Coartem 80/480mg and Emzor Paracetamol 500mg.',
+      details: 'Dispensed Coartem 80/480mg and Paracetamol 500mg.',
       created_at: now,
     },
   ];
@@ -1123,19 +1029,17 @@ function createInitialSeed(): DatabaseState {
     notifications,
     activity_logs,
     system_settings,
-    group11_student_whitelist: createGroup11WhitelistSeed(now),
     privileged_accounts: [
       {
         id: 'priv-0001',
         user_id: uAdminId,
         login_username: 'HMS-ADMIN-01',
         role: 'super_admin',
-        account_type: 'hospital_super_admin',
+        account_type: 'clinic_super_admin',
         is_immutable: true,
         created_at: now,
       },
     ],
-    demo_requests: [],
   };
 }
 
@@ -1154,23 +1058,10 @@ export function loadDb(): DatabaseState {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
     const parsed = JSON.parse(raw) as DatabaseState;
-    let dirty = false;
-    if (!Array.isArray(parsed.group11_student_whitelist)) {
-      parsed.group11_student_whitelist = createGroup11WhitelistSeed();
-      dirty = true;
-    }
     if (!Array.isArray(parsed.privileged_accounts)) {
       parsed.privileged_accounts = [];
-      dirty = true;
-    }
-    if (!Array.isArray(parsed.demo_requests)) {
-      parsed.demo_requests = [];
-      dirty = true;
     }
     cachedState = parsed;
-    if (dirty) {
-      saveDb(cachedState);
-    }
     return cachedState;
   } catch {
     cachedState = createInitialSeed();
@@ -1196,7 +1087,7 @@ export function enrichDoctor(db: DatabaseState, doc: StoredDoctor): DoctorRecord
     id: doc.id,
     profile_id: doc.profile_id,
     department_id: doc.department_id,
-    department_name: dept?.name || 'General Outpatient',
+    department_name: dept?.name || 'General Outpatient (OPD)',
     staff_code: doc.staff_code,
     specialization: doc.specialization,
     license_number: doc.license_number,
@@ -1210,16 +1101,10 @@ export function enrichDoctor(db: DatabaseState, doc: StoredDoctor): DoctorRecord
   };
 }
 
-export function enrichPatient(db: DatabaseState, pat: StoredPatient): PatientRecord {
-  const user = pat.profile_id ? db.users.find((u) => u.id === pat.profile_id) : null;
+export function enrichPatient(_db: DatabaseState, pat: StoredPatient): PatientRecord {
   return {
     ...pat,
-    full_name: user?.full_name || pat.full_name,
-    email: user?.email || pat.email,
-    phone: user?.phone || pat.phone,
-    gender: user?.gender || pat.gender,
-    date_of_birth: user?.date_of_birth || pat.date_of_birth,
-    address: user?.address || pat.address,
+    is_active: pat.is_active !== false,
   };
 }
 

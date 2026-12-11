@@ -58,8 +58,8 @@ export function NursingDashboard() {
     full_name: '',
     phone: '',
     gender: 'Male',
-    patient_category: 'Student',
-    matric_or_staff_id: '',
+    patient_category: 'Outpatient',
+    member_id: '',
     blood_group: 'Unknown',
     allergies: '',
     department_id: '',
@@ -124,7 +124,7 @@ export function NursingDashboard() {
       (p) =>
         p.full_name.toLowerCase().includes(q) ||
         p.hospital_number.toLowerCase().includes(q) ||
-        (p.matric_or_staff_id || '').toLowerCase().includes(q) ||
+        (p.member_id || '').toLowerCase().includes(q) ||
         (p.phone || '').toLowerCase().includes(q)
     );
   }, [patients, searchQuery]);
@@ -194,7 +194,7 @@ export function NursingDashboard() {
         phone: walkInForm.phone,
         gender: walkInForm.gender,
         patient_category: walkInForm.patient_category,
-        matric_or_staff_id: walkInForm.matric_or_staff_id,
+        member_id: walkInForm.member_id,
         blood_group: walkInForm.blood_group,
         allergies: walkInForm.allergies,
       });
@@ -216,7 +216,7 @@ export function NursingDashboard() {
         ...prev,
         full_name: '',
         phone: '',
-        matric_or_staff_id: '',
+        member_id: '',
         allergies: '',
         reason: '',
       }));
@@ -585,7 +585,7 @@ export function NursingDashboard() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by name, hospital no, matric ID, or phone..."
+                  placeholder="Search by name, hospital file no., HMO ID, or phone..."
                   className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                 />
               </div>
@@ -596,7 +596,7 @@ export function NursingDashboard() {
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                       <th className="py-3 px-4">Hospital No</th>
                       <th className="py-3 px-4">Full Name</th>
-                      <th className="py-3 px-4">Category &amp; ID</th>
+                      <th className="py-3 px-4">Category &amp; HMO ID</th>
                       <th className="py-3 px-4">Phone</th>
                       <th className="py-3 px-4">Blood / Genotype</th>
                       <th className="py-3 px-4">Allergies</th>
@@ -611,7 +611,7 @@ export function NursingDashboard() {
                         <td className="py-3 px-4 font-medium text-[#050038]">{pat.full_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {pat.patient_category}
-                          {pat.matric_or_staff_id ? ` · ${pat.matric_or_staff_id}` : ''}
+                          {pat.member_id ? ` · ${pat.member_id}` : ''}
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-600">{pat.phone || '—'}</td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-700">
@@ -667,24 +667,28 @@ export function NursingDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Patient Category</label>
                   <select
                     value={walkInForm.patient_category}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, patient_category: e.target.value }))}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
-                    <option value="Student">Student</option>
-                    <option value="Staff">Staff</option>
-                    <option value="Dependent">Dependent</option>
-                    <option value="Community">Community</option>
+                    <option value="Outpatient">Outpatient</option>
+                    <option value="Corporate / HMO">Corporate / HMO</option>
+                    <option value="Inpatient">Inpatient</option>
+                    <option value="Private / Family">Private / Family</option>
+                    <option value="Walk-in">Walk-in</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Matric / Staff ID</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    HMO / Member ID (Optional)
+                  </label>
                   <input
                     type="text"
-                    value={walkInForm.matric_or_staff_id}
-                    onChange={(e) => setWalkInForm((p) => ({ ...p, matric_or_staff_id: e.target.value }))}
+                    value={walkInForm.member_id}
+                    onChange={(e) => setWalkInForm((p) => ({ ...p, member_id: e.target.value }))}
+                    placeholder="Leave blank for Self-Pay"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>

@@ -8,7 +8,7 @@ import { DoctorDashboard } from './pages/DoctorDashboard';
 import { LabDashboard } from './pages/LabDashboard';
 import { NursingDashboard } from './pages/NursingDashboard';
 import { PharmacyDashboard } from './pages/PharmacyDashboard';
-import { StudentManagementPage } from './pages/StudentManagementPage';
+import { PatientDirectoryPage } from './pages/PatientDirectoryPage';
 
 export default function App() {
   return (
@@ -66,7 +66,7 @@ export default function App() {
               path="/clinic/admin/patients"
               element={
                 <ProtectedRoute allowedRoles={['admin', 'super_admin']}>
-                  <StudentManagementPage />
+                  <PatientDirectoryPage />
                 </ProtectedRoute>
               }
             />
@@ -77,7 +77,6 @@ export default function App() {
             <Route path="/portal/laboratory" element={<Navigate to="/clinic/laboratory" replace />} />
             <Route path="/portal/pharmacy" element={<Navigate to="/clinic/pharmacy" replace />} />
             <Route path="/portal/admin" element={<Navigate to="/clinic/admin" replace />} />
-            <Route path="/portal/admin/student-management" element={<Navigate to="/clinic/admin/patients" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

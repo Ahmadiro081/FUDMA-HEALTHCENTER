@@ -9,7 +9,7 @@ final class DiagnosticsPharmacyController
 {
     public static function listLabRequests(PDO $pdo): void
     {
-        $user = Auth::requireAuth($pdo);
+        Auth::requireAuth($pdo);
         $sql = 'SELECT lr.*, p.full_name AS patient_name, p.hospital_number, u.full_name AS requested_by_name,
                        res.id AS result_id, res.result_summary, res.reference_range, res.remarks, res.completed_at,
                        vu.full_name AS verified_by_name
@@ -17,16 +17,9 @@ final class DiagnosticsPharmacyController
                 INNER JOIN patients p ON p.id = lr.patient_id
                 INNER JOIN users u ON u.id = lr.requested_by
                 LEFT JOIN laboratory_results res ON res.lab_request_id = lr.id
-                LEFT JOIN users vu ON vu.id = res.verified_by';
-        $params = [];
-        if ($user['role'] === 'patient') {
-            $sql .= ' WHERE p.user_id = ?';
-            $params[] = $user['id'];
-        }
-        $sql .= ' ORDER BY lr.created_at DESC LIMIT 200';
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $rows = $stmt->fetchAll();
+                LEFT JOIN users vu ON vu.id = res.verified_by
+                ORDER BY lr.created_at DESC LIMIT 200';
+        $rows = $pdo->query($sql)->fetchAll();
 
         $requests = array_map(static function (array $r): array {
             $result = null;
@@ -89,7 +82,7 @@ final class DiagnosticsPharmacyController
         $user = Auth::requireAuth($pdo);
         Auth::requireRole($user, ['lab', 'doctor', 'admin', 'super_admin']);
 
-        $stmt = $pdo->prepare('SELECT lr.*, p.user_id AS patient_user_id FROM laboratory_requests lr INNER JOIN patients p ON p.id = lr.patient_id WHERE lr.id = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT * FROM laboratory_requests WHERE id = ? LIMIT 1');
         $stmt->execute([$requestId]);
         $existing = $stmt->fetch();
         if (!$existing) {
@@ -136,15 +129,6 @@ final class DiagnosticsPharmacyController
                     ]);
                 }
 
-                if (!empty($existing['patient_user_id'])) {
-                    Auth::pushNotification(
-                        $pdo,
-                        (string) $existing['patient_user_id'],
-                        'Laboratory Result Available',
-                        "Your {$existing['test_name']} diagnostic report has been verified.",
-                        'success'
-                    );
-                }
             }
 
             Auth::logActivity($pdo, $user, 'LAB_REQUEST_UPDATED', 'laboratory_request', $requestId, "Lab status -> {$status}");
@@ -230,20 +214,13 @@ final class DiagnosticsPharmacyController
 
     public static function listPrescriptions(PDO $pdo): void
     {
-        $user = Auth::requireAuth($pdo);
+        Auth::requireAuth($pdo);
         $sql = 'SELECT rx.*, p.full_name AS patient_name, p.hospital_number, u.full_name AS prescribed_by_name
                 FROM prescriptions rx
                 INNER JOIN patients p ON p.id = rx.patient_id
-                INNER JOIN users u ON u.id = rx.prescribed_by';
-        $params = [];
-        if ($user['role'] === 'patient') {
-            $sql .= ' WHERE p.user_id = ?';
-            $params[] = $user['id'];
-        }
-        $sql .= ' ORDER BY rx.created_at DESC LIMIT 200';
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $rows = $stmt->fetchAll();
+                INNER JOIN users u ON u.id = rx.prescribed_by
+                ORDER BY rx.created_at DESC LIMIT 200';
+        $rows = $pdo->query($sql)->fetchAll();
 
         $itemStmt = $pdo->prepare('SELECT * FROM prescription_items WHERE prescription_id = ?');
         $dispStmt = $pdo->prepare(
@@ -335,7 +312,7 @@ final class DiagnosticsPharmacyController
 
         $pdo->beginTransaction();
         try {
-            $rxStmt = $pdo->prepare('SELECT rx.*, p.user_id AS patient_user_id FROM prescriptions rx INNER JOIN patients p ON p.id = rx.patient_id WHERE rx.id = ? FOR UPDATE');
+            $rxStmt = $pdo->prepare('SELECT * FROM prescriptions WHERE id = ? FOR UPDATE');
             $rxStmt->execute([$rxId]);
             $rx = $rxStmt->fetch();
             if (!$rx) {
@@ -379,16 +356,6 @@ final class DiagnosticsPharmacyController
                 $nextStatus,
                 Http::cleanString($body['counseling_notes'] ?? '', 1000) ?: null,
             ]);
-
-            if (!empty($rx['patient_user_id'])) {
-                Auth::pushNotification(
-                    $pdo,
-                    (string) $rx['patient_user_id'],
-                    'Pharmacy Update',
-                    "Your prescription status is now: {$nextStatus}.",
-                    'success'
-                );
-            }
 
             Auth::logActivity($pdo, $user, 'PRESCRIPTION_DISPENSED', 'prescription', $rxId, "Status -> {$nextStatus}");
             $pdo->commit();

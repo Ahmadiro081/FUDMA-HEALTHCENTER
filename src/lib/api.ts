@@ -4,22 +4,23 @@ import type {
   AppNotification,
   Appointment,
   AuthUser,
-  BulkStudentImportInputRow,
-  BulkStudentImportSummary,
-  BulkStudentPreviewRow,
+  BulkPatientImportInputRow,
+  BulkPatientImportSummary,
+  BulkPatientPreviewRow,
   Consultation,
+  CreatePatientPayload,
   Department,
   DoctorRecord,
   LaboratoryRequest,
+  ManagedPatientSummary,
   Medication,
+  PatientDetailRecord,
   PatientRecord,
   PatientVital,
   Prescription,
   StaffAccountSummary,
-  StudentAccountSummary,
-  StudentDetailRecord,
   SystemSettings,
-  UpdateStudentPayload,
+  UpdatePatientPayload,
   UserRole,
 } from '../types/hospital';
 
@@ -34,13 +35,6 @@ export function getStoredToken(): string | null {
 
 export function setStoredToken(token: string | null): void {
   inMemoryAuthToken = token;
-  // Clean up any legacy storage entries from previous builds
-  try {
-    sessionStorage.removeItem('fudma_hc_token');
-    localStorage.removeItem('fudma_hc_token');
-  } catch {
-    // Ignore restricted storage contexts
-  }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -206,7 +200,7 @@ export const api = {
       request<{
         stats: AdminOverviewStats;
         staff: StaffAccountSummary[];
-        students: StudentAccountSummary[];
+        patients: ManagedPatientSummary[];
         departments: Department[];
         activity_logs: ActivityLog[];
         settings: SystemSettings;
@@ -216,37 +210,42 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    listStudents: () =>
+    listPatients: () =>
       request<{
-        students: StudentAccountSummary[];
-        stats: { total_students: number; active_students: number; inactive_students: number };
-      }>('/api/admin/students'),
-    getStudentDetail: (patientId: string) =>
-      request<{ student: StudentDetailRecord }>(
-        `/api/admin/students?patient_id=${encodeURIComponent(patientId)}`
+        patients: ManagedPatientSummary[];
+        stats: {
+          total_patients: number;
+          active_patients: number;
+          archived_patients: number;
+          hmo_patients: number;
+        };
+      }>('/api/admin/patients'),
+    getPatientDetail: (patientId: string) =>
+      request<{ patient: PatientDetailRecord }>(
+        `/api/admin/patients?patient_id=${encodeURIComponent(patientId)}`
       ),
-    createStudent: (payload: Record<string, unknown>) =>
-      request<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
+    createPatient: (payload: CreatePatientPayload) =>
+      request<{ ok: boolean; patient: ManagedPatientSummary }>('/api/admin/patients', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    updateStudent: (payload: UpdateStudentPayload) =>
-      request<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
+    updatePatient: (payload: UpdatePatientPayload) =>
+      request<{ ok: boolean; patient: ManagedPatientSummary }>('/api/admin/patients', {
         method: 'PUT',
         body: JSON.stringify(payload),
       }),
-    updateStudentStatus: (userId: string, isActive: boolean) =>
-      request<{ ok: boolean }>('/api/admin/students', {
+    updatePatientStatus: (patientId: string, isActive: boolean) =>
+      request<{ ok: boolean }>('/api/admin/patients', {
         method: 'PATCH',
-        body: JSON.stringify({ user_id: userId, is_active: isActive }),
+        body: JSON.stringify({ patient_id: patientId, is_active: isActive }),
       }),
-    bulkPreviewStudents: (rows: BulkStudentImportInputRow[]) =>
-      request<{ rows: BulkStudentPreviewRow[] }>('/api/admin/students', {
+    bulkPreviewPatients: (rows: BulkPatientImportInputRow[]) =>
+      request<{ rows: BulkPatientPreviewRow[] }>('/api/admin/patients', {
         method: 'POST',
         body: JSON.stringify({ action: 'bulk_preview', rows }),
       }),
-    bulkImportStudents: (rows: BulkStudentImportInputRow[]) =>
-      request<{ summary: BulkStudentImportSummary }>('/api/admin/students', {
+    bulkImportPatients: (rows: BulkPatientImportInputRow[]) =>
+      request<{ summary: BulkPatientImportSummary }>('/api/admin/patients', {
         method: 'POST',
         body: JSON.stringify({ action: 'bulk_import', rows }),
       }),

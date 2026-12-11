@@ -1,4 +1,11 @@
-export type UserRole = 'patient' | 'nurse' | 'lab' | 'pharmacy' | 'doctor' | 'admin' | 'super_admin';
+export type UserRole = 'nurse' | 'lab' | 'pharmacy' | 'doctor' | 'admin' | 'super_admin';
+
+export type PatientCategory =
+  | 'Outpatient'
+  | 'Corporate / HMO'
+  | 'Inpatient'
+  | 'Private / Family'
+  | 'Walk-in';
 
 export type AppointmentStatus =
   | 'Booked'
@@ -54,15 +61,16 @@ export interface PatientRecord {
   id: string;
   profile_id: string | null;
   hospital_number: string;
-  matric_or_staff_id: string | null;
-  patient_category: 'Student' | 'Staff' | 'Dependent' | 'Community';
-  faculty_or_unit: string | null;
+  member_id: string | null;
+  patient_category: PatientCategory;
+  clinic_unit: string | null;
   blood_group: string | null;
   genotype: string | null;
   allergies: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   is_walk_in: boolean;
+  is_active: boolean;
   full_name: string;
   email: string | null;
   phone: string | null;
@@ -294,7 +302,6 @@ export interface AuthUser {
   address: string | null;
   role: UserRole;
   is_active: boolean;
-  patient?: PatientRecord | null;
   doctor?: DoctorRecord | null;
 }
 
@@ -314,29 +321,14 @@ export interface StaffAccountSummary {
   created_at: string;
 }
 
-export interface MatricVerificationResult {
-  ok: boolean;
-  code:
-    | 'VERIFIED'
-    | 'NOT_FOUND'
-    | 'ALREADY_REGISTERED'
-    | 'INVALID_FORMAT'
-    | 'PRIVILEGED_SUPER_ADMIN';
-  message?: string;
-  full_name?: string;
-  matric_number?: string;
-  department?: string;
-  is_provisioned?: boolean;
-}
-
-export interface StudentAccountSummary {
-  user_id: string | null;
+export interface ManagedPatientSummary {
   patient_id: string;
   hospital_number: string;
-  matric_number: string | null;
+  member_id: string | null;
+  patient_category: PatientCategory;
+  clinic_unit: string | null;
   full_name: string;
   email: string | null;
-  department: string | null;
   phone: string | null;
   gender?: 'Male' | 'Female' | 'Other' | null;
   date_of_birth?: string | null;
@@ -348,13 +340,11 @@ export interface StudentAccountSummary {
   emergency_contact_phone?: string | null;
   is_active: boolean;
   is_walk_in: boolean;
-  is_whitelisted?: boolean;
-  has_auth_account?: boolean;
   created_at: string;
   updated_at?: string;
 }
 
-export interface StudentDetailRecord extends StudentAccountSummary {
+export interface PatientDetailRecord extends ManagedPatientSummary {
   clinical_summary: {
     appointments_count: number;
     vitals_count: number;
@@ -384,13 +374,13 @@ export interface StudentDetailRecord extends StudentAccountSummary {
   }>;
 }
 
-export interface CreateStudentPayload {
+export interface CreatePatientPayload {
   full_name: string;
-  matric_number: string;
-  department: string;
-  email: string;
-  password: string;
-  phone?: string;
+  phone: string;
+  email?: string;
+  patient_category: PatientCategory;
+  member_id?: string;
+  clinic_unit: string;
   gender?: 'Male' | 'Female' | 'Other' | '';
   date_of_birth?: string;
   address?: string;
@@ -401,13 +391,14 @@ export interface CreateStudentPayload {
   emergency_contact_phone?: string;
 }
 
-export interface UpdateStudentPayload {
+export interface UpdatePatientPayload {
   patient_id: string;
   full_name: string;
-  matric_number: string;
-  department: string;
-  email: string;
-  phone?: string | null;
+  phone: string;
+  email?: string | null;
+  patient_category: PatientCategory;
+  member_id?: string | null;
+  clinic_unit: string;
   gender?: 'Male' | 'Female' | 'Other' | '' | null;
   date_of_birth?: string | null;
   address?: string | null;
@@ -418,14 +409,14 @@ export interface UpdateStudentPayload {
   emergency_contact_phone?: string | null;
 }
 
-export interface BulkStudentImportInputRow {
+export interface BulkPatientImportInputRow {
   row_number: number;
   full_name: string;
-  matric_number: string;
-  department: string;
-  email: string;
-  password?: string;
-  phone?: string;
+  phone: string;
+  email?: string;
+  patient_category?: string;
+  member_id?: string;
+  clinic_unit?: string;
   gender?: string;
   date_of_birth?: string;
   address?: string;
@@ -436,17 +427,17 @@ export interface BulkStudentImportInputRow {
   emergency_contact_phone?: string;
 }
 
-export interface BulkStudentPreviewRow {
+export interface BulkPatientPreviewRow {
   row_number: number;
   status: 'valid' | 'duplicate' | 'invalid';
   errors: string[];
   normalized: {
     full_name: string;
-    matric_number: string;
-    department: string;
-    email: string;
-    has_custom_password: boolean;
-    phone: string | null;
+    phone: string;
+    email: string | null;
+    patient_category: PatientCategory;
+    member_id: string | null;
+    clinic_unit: string;
     gender: 'Male' | 'Female' | 'Other' | null;
     date_of_birth: string | null;
     address: string | null;
@@ -458,31 +449,30 @@ export interface BulkStudentPreviewRow {
   };
 }
 
-export interface BulkStudentImportRowResult {
+export interface BulkPatientImportRowResult {
   row_number: number;
   full_name: string;
-  matric_number: string;
-  email: string;
-  department: string;
+  phone: string;
+  member_id: string | null;
+  clinic_unit: string;
   status: 'created' | 'skipped_duplicate' | 'failed';
   message: string;
   hospital_number?: string;
-  generated_password?: string;
 }
 
-export interface BulkStudentImportSummary {
+export interface BulkPatientImportSummary {
   total: number;
   created: number;
   skipped_duplicate: number;
   failed: number;
-  results: BulkStudentImportRowResult[];
+  results: BulkPatientImportRowResult[];
 }
 
 export interface AdminOverviewStats {
   total_patients: number;
-  total_students: number;
-  active_students: number;
-  inactive_students: number;
+  active_patients: number;
+  archived_patients: number;
+  hmo_patients: number;
   total_staff: number;
   total_appointments: number;
   todays_appointments: number;
@@ -490,4 +480,3 @@ export interface AdminOverviewStats {
   pending_prescriptions: number;
   low_stock_medications: number;
 }
-

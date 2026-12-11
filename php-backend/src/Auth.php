@@ -130,16 +130,6 @@ final class Auth
      */
     public static function buildUserPayload(PDO $pdo, array $user): array
     {
-        $patient = null;
-        if ($user['role'] === 'patient') {
-            $stmt = $pdo->prepare('SELECT * FROM patients WHERE user_id = ? LIMIT 1');
-            $stmt->execute([$user['id']]);
-            $row = $stmt->fetch();
-            if ($row) {
-                $patient = self::formatPatient($row);
-            }
-        }
-
         $doctor = null;
         if ($user['role'] === 'doctor') {
             $stmt = $pdo->prepare('SELECT * FROM doctors WHERE user_id = ? LIMIT 1');
@@ -172,7 +162,6 @@ final class Auth
             'address'         => $user['address'],
             'is_active'       => (bool) $user['is_active'],
             'created_at'      => $user['created_at'],
-            'patient'         => $patient,
             'doctor'          => $doctor,
         ];
     }
@@ -185,14 +174,13 @@ final class Auth
     {
         return [
             'id'                      => $row['id'],
-            'user_id'                 => $row['user_id'],
             'hospital_number'         => $row['hospital_number'],
             'full_name'               => $row['full_name'],
             'email'                   => $row['email'],
             'phone'                   => $row['phone'],
-            'patient_type'            => $row['patient_category'],
-            'matric_or_staff_id'      => $row['identifier_code'],
-            'department_or_faculty'   => $row['department_or_unit'],
+            'patient_category'        => $row['patient_category'],
+            'member_id'               => $row['member_id'] ?? null,
+            'clinic_unit'             => $row['clinic_unit'] ?? null,
             'gender'                  => $row['gender'],
             'date_of_birth'           => $row['date_of_birth'],
             'blood_group'             => $row['blood_group'],
@@ -201,6 +189,7 @@ final class Auth
             'emergency_contact_name'  => $row['emergency_contact_name'],
             'emergency_contact_phone' => $row['emergency_contact_phone'],
             'address'                 => $row['address'],
+            'is_active'               => (bool) ($row['is_active'] ?? 1),
             'created_at'              => $row['created_at'],
         ];
     }

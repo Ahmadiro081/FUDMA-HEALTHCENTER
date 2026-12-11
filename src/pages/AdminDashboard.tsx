@@ -2,17 +2,16 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
+  Archive,
   Building2,
   Calendar,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   Settings,
   ShieldCheck,
   UserCheck,
   UserPlus,
   Users,
-  UserX,
 } from 'lucide-react';
 import {
   Bar,
@@ -65,9 +64,9 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<AdminOverviewStats>({
     total_patients: 0,
-    total_students: 0,
-    active_students: 0,
-    inactive_students: 0,
+    active_patients: 0,
+    archived_patients: 0,
+    hmo_patients: 0,
     total_staff: 0,
     total_appointments: 0,
     todays_appointments: 0,
@@ -242,7 +241,7 @@ export function AdminDashboard() {
   };
 
   const handleTabChange = (nextTab: string) => {
-    if (nextTab === 'students') {
+    if (nextTab === 'patients') {
       navigate('/clinic/admin/patients');
       return;
     }
@@ -256,10 +255,10 @@ export function AdminDashboard() {
 
   const navItems: SidebarNavItem[] = [
     { id: 'overview', label: 'Clinic Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'students', label: 'Patient Directory', icon: <GraduationCap className="w-4 h-4" /> },
+    { id: 'patients', label: 'Patient Directory', icon: <Users className="w-4 h-4" /> },
     { id: 'staff', label: 'Staff & Roles', icon: <ShieldCheck className="w-4 h-4" /> },
     { id: 'departments', label: 'Clinic Units', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'operations', label: 'Queue & Visits', icon: <Users className="w-4 h-4" /> },
+    { id: 'operations', label: 'Queue & Visits', icon: <Calendar className="w-4 h-4" /> },
     { id: 'logs', label: 'Audit Logs', icon: <FileText className="w-4 h-4" /> },
     { id: 'settings', label: 'Clinic Settings', icon: <Settings className="w-4 h-4" /> },
   ];
@@ -359,51 +358,49 @@ export function AdminDashboard() {
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {isSuperAdmin && (
-                <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#050038]">
-                        Student Portal Account Metrics
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Live summary of registered, active, and deactivated student accounts
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/portal/admin/student-management')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
-                    >
-                      <GraduationCap className="w-3.5 h-3.5" />
-                      <span>Open Student Management</span>
-                    </button>
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#050038]">
+                      Clinic Patient Registry Metrics
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Live summary of active patient files, HMO / corporate enrollees, and archived records
+                    </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <StatCard
-                      label="Total Students"
-                      value={stats.total_students}
-                      hint="All registered student profiles"
-                      icon={<GraduationCap className="w-5 h-5" />}
-                      accent="blue"
-                    />
-                    <StatCard
-                      label="Active Students"
-                      value={stats.active_students}
-                      hint="Portal access enabled"
-                      icon={<UserCheck className="w-5 h-5" />}
-                      accent="emerald"
-                    />
-                    <StatCard
-                      label="Inactive Students"
-                      value={stats.inactive_students}
-                      hint="Deactivated / login blocked"
-                      icon={<UserX className="w-5 h-5" />}
-                      accent="red"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/clinic/admin/patients')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#4262FF] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Open Patient Directory</span>
+                  </button>
                 </div>
-              )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <StatCard
+                    label="Active Patient Files"
+                    value={stats.active_patients}
+                    hint="Available for clinic scheduling & triage"
+                    icon={<UserCheck className="w-5 h-5" />}
+                    accent="emerald"
+                  />
+                  <StatCard
+                    label="HMO / Corporate Patients"
+                    value={stats.hmo_patients}
+                    hint="Insured & corporate clinic accounts"
+                    icon={<ShieldCheck className="w-5 h-5" />}
+                    accent="blue"
+                  />
+                  <StatCard
+                    label="Archived Files"
+                    value={stats.archived_patients}
+                    hint="Inactive records with history preserved"
+                    icon={<Archive className="w-5 h-5" />}
+                    accent="amber"
+                  />
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
@@ -840,7 +837,16 @@ export function AdminDashboard() {
 
           {activeTab === 'settings' && settings && (
             <form onSubmit={handleSaveSettings} className="max-w-xl rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
-              <h2 className="text-base font-bold text-[#050038]">Hospital Scheduling &amp; Policy Settings</h2>
+              <h2 className="text-base font-bold text-[#050038]">Clinic Profile &amp; Scheduling Settings</h2>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic / Hospital Name</label>
+                <input
+                  type="text"
+                  value={settings.hospital_name}
+                  onChange={(e) => setSettings((s) => (s ? { ...s, hospital_name: e.target.value } : s))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Operating Hours</label>
                 <input
@@ -852,7 +858,7 @@ export function AdminDashboard() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Daily Appointments</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Daily Visits</label>
                   <input
                     type="number"
                     min={10}
@@ -885,7 +891,7 @@ export function AdminDashboard() {
                   }
                   className="rounded border-slate-300"
                 />
-                <span>Allow patients to cancel un-checked-in appointments</span>
+                <span>Allow front-desk staff to cancel un-checked-in visits</span>
               </label>
               <div className="flex justify-end pt-2">
                 <button

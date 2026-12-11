@@ -171,18 +171,19 @@ try {
     if ($method === 'PATCH' && $path === '/api/admin/settings') {
         AdminController::updateSettings($pdo);
     }
-    if ($method === 'GET' && $path === '/api/admin/students') {
-        AdminController::listManagedPatients($pdo);
+    if ($method === 'GET' && $path === '/api/admin/patients') {
+        AdminController::listOrGetPatient($pdo);
     }
-    if ($method === 'PATCH' && $path === '/api/admin/students') {
-        $b = Http::jsonBody();
-        $targetUid = Http::cleanString($b['user_id'] ?? '', 36);
-        if ($targetUid === '') {
-            Http::error(400, 'user_id is required.');
-        }
-        AdminController::updateManagedPatientStatus($pdo, $targetUid);
+    if ($method === 'POST' && $path === '/api/admin/patients') {
+        AdminController::createOrBulkImportPatients($pdo);
     }
-    if ($method === 'PATCH' && preg_match('#^/api/admin/students/([^/]+)/status$#', $path, $m)) {
+    if ($method === 'PUT' && $path === '/api/admin/patients') {
+        AdminController::updateManagedPatient($pdo);
+    }
+    if ($method === 'PATCH' && $path === '/api/admin/patients') {
+        AdminController::updateManagedPatientStatus($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/admin/patients/([^/]+)/status$#', $path, $m)) {
         AdminController::updateManagedPatientStatus($pdo, $m[1]);
     }
 
