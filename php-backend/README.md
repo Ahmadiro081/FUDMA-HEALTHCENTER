@@ -1,6 +1,6 @@
 # MedCore Clinic — Plain PHP (PDO) + MySQL Backend
 
-A clean, single-clinic Hospital & Clinic Management Software backend built with **Plain PHP 8.1+ (PDO)** and **MySQL 8.0+ / MariaDB 10.6+**. Designed strictly for **one clinic's internal administrator and staff** (Admin, Doctors, Nursing/Reception, Laboratory, and Pharmacy) with zero external patient portal and zero third-party cloud lock-in. Runs on local clinic LAN servers (XAMPP / Laragon), cPanel, or Linux VPS.
+A clean, single-clinic Hospital & Clinic Management Software backend built with **Plain PHP 8.1+ (PDO)** and **MySQL 8.0+ / MariaDB 10.6+**. Designed strictly for **one clinic's internal administrator and staff** (Admin, Doctors, Nursing/Reception, Laboratory, Pharmacy, and Billing & Cashier) with zero external patient portal and zero third-party cloud lock-in. Runs on local clinic LAN servers (XAMPP / Laragon), cPanel, or Linux VPS.
 
 ## 1. Database Setup (MySQL / phpMyAdmin)
 
@@ -35,26 +35,17 @@ Set `APP_SECRET`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `CORS_ALLOWED_
 php -S 127.0.0.1:8080 -t php-backend/public
 ```
 
-Verify the database connection:
+Verify the database connection and setup state:
 
 ```bash
-curl http://127.0.0.1:8080/api/health
+curl http://127.0.0.1:8080/api/setup/status
 ```
 
-## 4. Provisioning Your First Super Administrator
+## 4. Browser-Based First-Time Setup Wizard (`/setup`)
 
-No default administrator passwords are shipped in SQL seeds. Once the database is running, create your first Super Administrator via a one-time API call (this endpoint automatically locks itself as soon as one `super_admin` exists):
+No default administrator passwords are shipped in SQL seeds. Once the database and frontend are running, simply open the app in your browser — it automatically redirects to `/setup` on a fresh MySQL database so you can enter your **Clinic Name, Reception Phone, Operating Hours, and initial Super Administrator credentials** in one step.
 
-```bash
-curl -X POST http://127.0.0.1:8080/api/auth/bootstrap-admin \
-  -H "Content-Type: application/json" \
-  -d '{
-    "full_name": "Hospital Chief Administrator",
-    "email": "admin@yourhospital.com",
-    "username": "HMS-ADMIN-01",
-    "password": "Use-A-Strong-Unique-Password!"
-  }'
-```
+As soon as the first Super Administrator is created, `POST /api/setup/initialize` permanently locks itself (`409 Conflict`) to prevent unauthorized re-initialization.
 
 ## 5. Connecting the React Frontend
 
@@ -66,4 +57,4 @@ Build the React frontend (`npm run build`) and either:
 - **SQL Injection Prevention:** `PDO::ATTR_EMULATE_PREPARES => false` with parameterized statements across every query.
 - **Password Storage:** Standard `password_hash(..., PASSWORD_DEFAULT)` and `password_verify(...)`.
 - **Stateless Bearer Auth + Instant Revocation:** HMAC-SHA256 signed tokens validated with `hash_equals()`, plus live MySQL checks against `users.is_active` and `users.token_version`.
-- **Atomic Clinical Transactions:** Vitals + triage queueing, consultation completion, and pharmacy dispensing (`SELECT ... FOR UPDATE` stock locking) execute inside InnoDB transactions.
+- **Atomic Clinical & Financial Transactions:** Vitals + triage queueing, consultation completion, pharmacy dispensing (`SELECT ... FOR UPDATE`), billing payment settlement (`SELECT ... FOR UPDATE`), and one-time clinic setup initialization execute inside InnoDB transactions.

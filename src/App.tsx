@@ -3,12 +3,14 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { AdminDashboard } from './pages/AdminDashboard';
+import { BillingDashboard } from './pages/BillingDashboard';
 import { ClinicLoginPage } from './pages/ClinicLoginPage';
 import { DoctorDashboard } from './pages/DoctorDashboard';
 import { LabDashboard } from './pages/LabDashboard';
 import { NursingDashboard } from './pages/NursingDashboard';
-import { PharmacyDashboard } from './pages/PharmacyDashboard';
 import { PatientDirectoryPage } from './pages/PatientDirectoryPage';
+import { PharmacyDashboard } from './pages/PharmacyDashboard';
+import { SetupWizardPage } from './pages/SetupWizardPage';
 
 export default function App() {
   return (
@@ -20,6 +22,7 @@ export default function App() {
             <Route path="/" element={<ClinicLoginPage />} />
             <Route path="/login" element={<ClinicLoginPage />} />
             <Route path="/admin-login" element={<ClinicLoginPage />} />
+            <Route path="/setup" element={<SetupWizardPage />} />
 
             {/* Clinic Staff & Admin Workspaces */}
             <Route
@@ -51,6 +54,14 @@ export default function App() {
               element={
                 <ProtectedRoute allowedRoles={['pharmacy', 'admin', 'super_admin']}>
                   <PharmacyDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/clinic/billing"
+              element={
+                <ProtectedRoute allowedRoles={['billing', 'admin', 'super_admin']}>
+                  <BillingDashboard />
                 </ProtectedRoute>
               }
             />

@@ -1,4 +1,4 @@
-export type UserRole = 'nurse' | 'lab' | 'pharmacy' | 'doctor' | 'admin' | 'super_admin';
+export type UserRole = 'nurse' | 'lab' | 'pharmacy' | 'doctor' | 'billing' | 'admin' | 'super_admin';
 
 export type PatientCategory =
   | 'Outpatient'
@@ -285,7 +285,9 @@ export interface SystemSettings {
   id: string;
   hospital_name: string;
   institution_name: string;
+  emergency_phone?: string;
   clinic_hours: string;
+  announcement?: string;
   max_daily_appointments: number;
   allow_patient_cancellations: boolean;
   appointment_slot_minutes: number;
@@ -479,4 +481,92 @@ export interface AdminOverviewStats {
   pending_labs: number;
   pending_prescriptions: number;
   low_stock_medications: number;
+  total_revenue?: number;
+  outstanding_balance?: number;
 }
+
+export type InvoiceStatus = 'Unpaid' | 'Partially Paid' | 'Paid' | 'Voided';
+
+export type InvoiceItemCategory =
+  | 'Consultation'
+  | 'Laboratory'
+  | 'Pharmacy'
+  | 'Procedure'
+  | 'Ward / Bed'
+  | 'Other';
+
+export type PaymentMethod = 'Cash' | 'POS / Card' | 'Bank Transfer' | 'HMO Claim';
+
+export interface InvoiceItem {
+  id: string;
+  invoice_id: string;
+  category: InvoiceItemCategory;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  receipt_number: string;
+  invoice_id: string;
+  invoice_number?: string;
+  patient_id: string;
+  patient_name?: string;
+  patient_hospital_number?: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  reference_code: string | null;
+  notes: string | null;
+  received_by: string;
+  received_by_name?: string;
+  paid_at: string;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  invoice_number: string;
+  patient_id: string;
+  patient_name?: string;
+  patient_hospital_number?: string;
+  patient_category?: PatientCategory;
+  patient_member_id?: string | null;
+  appointment_id: string | null;
+  billing_type: 'Self-Pay' | 'Corporate / HMO';
+  hmo_provider: string | null;
+  subtotal: number;
+  discount_amount: number;
+  total_amount: number;
+  amount_paid: number;
+  balance_due: number;
+  status: InvoiceStatus;
+  notes: string | null;
+  created_by: string;
+  created_by_name?: string;
+  items: InvoiceItem[];
+  payments: PaymentRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BillingSummary {
+  todays_collections: number;
+  total_collected: number;
+  outstanding_balance: number;
+  hmo_receivables: number;
+  paid_count: number;
+  unpaid_count: number;
+  partial_count: number;
+  by_method: Array<{ method: PaymentMethod; total: number; count: number }>;
+}
+
+export interface SetupStatusResponse {
+  needs_setup: boolean;
+  database_connected: boolean;
+  engine: string;
+  hospital_name: string;
+  super_admin_configured: boolean;
+  departments_count: number;
+}
+

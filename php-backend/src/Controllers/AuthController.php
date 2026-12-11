@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 final class AuthController
 {
-    private const STAFF_ROLES = ['super_admin', 'admin', 'doctor', 'nurse', 'lab', 'pharmacy'];
+    private const STAFF_ROLES = ['super_admin', 'admin', 'doctor', 'nurse', 'lab', 'pharmacy', 'billing'];
 
     public static function login(PDO $pdo, bool $adminOnly = false): void
     {

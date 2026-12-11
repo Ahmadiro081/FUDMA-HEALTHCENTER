@@ -7,11 +7,16 @@ import {
   FlaskConical,
   Pill,
   Plus,
+  Printer,
   Stethoscope,
   Trash2,
   Users,
 } from 'lucide-react';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import {
+  PrintableDocumentModal,
+  type PrintableDocument,
+} from '../components/print/PrintableDocumentModal';
 import { EmptyState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -75,6 +80,7 @@ export function DoctorDashboard() {
   // Prescription Draft inside Consultation
   const [rxItems, setRxItems] = useState<RxDraftItem[]>([]);
   const [issuingRx, setIssuingRx] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -874,6 +880,16 @@ export function DoctorDashboard() {
                         </div>
                         <div className="flex items-center gap-2">
                           <StatusBadge status={lab.status} />
+                          {lab.result && (
+                            <button
+                              type="button"
+                              onClick={() => setPrintDoc({ type: 'lab', request: lab })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Print</span>
+                            </button>
+                          )}
                           {lab.status === 'Completed' && (
                             <button
                               type="button"
@@ -955,6 +971,7 @@ export function DoctorDashboard() {
                       <th className="py-3 px-4">Patient</th>
                       <th className="py-3 px-4">Items</th>
                       <th className="py-3 px-4">Pharmacy Status</th>
+                      <th className="py-3 px-4 text-right">Document</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -968,6 +985,16 @@ export function DoctorDashboard() {
                         <td className="py-3 px-4">
                           <StatusBadge status={rx.status} />
                         </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setPrintDoc({ type: 'prescription', prescription: rx })}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print Rx</span>
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -977,6 +1004,7 @@ export function DoctorDashboard() {
           )}
         </div>
       )}
+      <PrintableDocumentModal document={printDoc} onClose={() => setPrintDoc(null)} />
     </DashboardLayout>
   );
 }

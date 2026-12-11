@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `username` VARCHAR(80) NULL,
   `password_hash` VARCHAR(255) NOT NULL,
   `phone` VARCHAR(40) NOT NULL DEFAULT '',
-  `role` ENUM('super_admin', 'admin', 'doctor', 'nurse', 'lab', 'pharmacy') NOT NULL DEFAULT 'nurse',
+  `role` ENUM('super_admin', 'admin', 'doctor', 'nurse', 'lab', 'pharmacy', 'billing') NOT NULL DEFAULT 'nurse',
   `department_id` CHAR(36) NULL,
   `gender` VARCHAR(24) NULL,
   `date_of_birth` DATE NULL,
@@ -380,12 +380,88 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
 
 CREATE TABLE IF NOT EXISTS `system_settings` (
   `id` TINYINT UNSIGNED NOT NULL DEFAULT 1,
-  `hospital_name` VARCHAR(180) NOT NULL DEFAULT 'MedCore Clinic',
+  `hospital_name` VARCHAR(180) NOT NULL DEFAULT 'MedCore Private Clinic',
   `emergency_phone` VARCHAR(40) NOT NULL DEFAULT '+234 800 555 0199',
   `clinic_hours` VARCHAR(160) NOT NULL DEFAULT 'Mon - Sun: 24/7 Emergency | 08:00 - 18:00 Outpatient',
   `announcement` TEXT NULL,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 11. Billing, Invoicing & Cashier Payments
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `invoices` (
+  `id` CHAR(36) NOT NULL,
+  `invoice_number` VARCHAR(40) NOT NULL,
+  `patient_id` CHAR(36) NOT NULL,
+  `appointment_id` CHAR(36) NULL,
+  `billing_type` ENUM('Self-Pay', 'Corporate / HMO') NOT NULL DEFAULT 'Self-Pay',
+  `hmo_provider` VARCHAR(140) NULL,
+  `subtotal` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `discount_amount` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `total_amount` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `amount_paid` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `balance_due` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('Unpaid', 'Partially Paid', 'Paid', 'Voided') NOT NULL DEFAULT 'Unpaid',
+  `notes` TEXT NULL,
+  `created_by` CHAR(36) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_invoices_number` (`invoice_number`),
+  KEY `idx_invoices_patient` (`patient_id`, `created_at`),
+  KEY `idx_invoices_status` (`status`),
+  CONSTRAINT `fk_invoices_patient`
+    FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_appointment`
+    FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_invoices_created_by`
+    FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `invoice_items` (
+  `id` CHAR(36) NOT NULL,
+  `invoice_id` CHAR(36) NOT NULL,
+  `category` ENUM('Consultation', 'Laboratory', 'Pharmacy', 'Procedure', 'Ward / Bed', 'Other') NOT NULL DEFAULT 'Other',
+  `description` VARCHAR(200) NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `line_total` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`id`),
+  KEY `idx_invoice_items_invoice` (`invoice_id`),
+  CONSTRAINT `fk_invoice_items_invoice`
+    FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `payments` (
+  `id` CHAR(36) NOT NULL,
+  `receipt_number` VARCHAR(40) NOT NULL,
+  `invoice_id` CHAR(36) NOT NULL,
+  `patient_id` CHAR(36) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `payment_method` ENUM('Cash', 'POS / Card', 'Bank Transfer', 'HMO Claim') NOT NULL DEFAULT 'Cash',
+  `reference_code` VARCHAR(100) NULL,
+  `notes` TEXT NULL,
+  `received_by` CHAR(36) NOT NULL,
+  `paid_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payments_receipt` (`receipt_number`),
+  KEY `idx_payments_invoice` (`invoice_id`),
+  KEY `idx_payments_paid_at` (`paid_at`),
+  CONSTRAINT `fk_payments_invoice`
+    FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_patient`
+    FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_payments_received_by`
+    FOREIGN KEY (`received_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

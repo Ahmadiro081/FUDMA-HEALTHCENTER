@@ -18,8 +18,14 @@ import {
 import type {
   AppointmentStatus,
   AuthUser,
+  BillingSummary,
+  InvoiceItem,
+  InvoiceItemCategory,
+  InvoiceRecord,
   LabStatus,
   PatientCategory,
+  PaymentMethod,
+  PaymentRecord,
   PrescriptionStatus,
   UserRole,
 } from './src/types/hospital.ts';
@@ -229,6 +235,20 @@ const ALLOWED_GENOTYPES = new Set(['Unknown', 'AA', 'AS', 'SS', 'AC', 'SC']);
 const ALLOWED_PRIORITIES = new Set(['Normal', 'Urgent', 'Emergency']);
 const ALLOWED_URGENCIES = new Set(['Routine', 'Urgent', 'Stat']);
 const ALLOWED_INTERPRETATIONS = new Set(['Normal', 'Abnormal', 'Critical']);
+const ALLOWED_INVOICE_CATEGORIES = new Set<InvoiceItemCategory>([
+  'Consultation',
+  'Laboratory',
+  'Pharmacy',
+  'Procedure',
+  'Ward / Bed',
+  'Other',
+]);
+const ALLOWED_PAYMENT_METHODS = new Set<PaymentMethod>([
+  'Cash',
+  'POS / Card',
+  'Bank Transfer',
+  'HMO Claim',
+]);
 
 const ALLOWED_APPOINTMENT_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   Booked: ['Approved', 'Checked In', 'Waiting', 'Cancelled', 'Rescheduled'],
@@ -355,6 +375,115 @@ async function startServer(): Promise<void> {
     message: 'Too many sign-in attempts from this network address. Please try again later.',
   });
 
+  const setupLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    keyFn: (req) => `setup:${getClientIp(req)}`,
+    message: 'Too many setup attempts from this address. Please try again later.',
+  });
+
+  // =========================================================================
+  // FIRST-TIME CLINIC SETUP WIZARD (AUTO-LOCKED ONCE SUPER ADMIN EXISTS)
+  // =========================================================================
+
+  app.get('/api/setup/status', (_req: Request, res: Response) => {
+    const db = loadDb();
+    const hasSuperAdmin = db.users.some((u) => u.role === 'super_admin' && u.is_active);
+    res.json({
+      needs_setup: !hasSuperAdmin,
+      database_connected: true,
+      engine: 'Node Preview Server (mirrors Plain PHP PDO + MySQL)',
+      hospital_name: db.system_settings.hospital_name,
+      super_admin_configured: hasSuperAdmin,
+      departments_count: db.departments.length,
+    });
+  });
+
+  app.post('/api/setup/initialize', setupLimiter, (req: Request, res: Response) => {
+    const db = loadDb();
+    if (db.users.some((u) => u.role === 'super_admin')) {
+      res.status(409).json({
+        error: 'Initial clinic setup is already completed and permanently locked.',
+      });
+      return;
+    }
+
+    const {
+      hospital_name,
+      emergency_phone,
+      clinic_hours,
+      full_name,
+      email,
+      username,
+      phone,
+      password,
+    } = req.body ?? {};
+
+    const cleanClinicName = String(hospital_name || '').trim();
+    const cleanFullName = String(full_name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPassword = String(password || '');
+    const cleanUsername = normalizeCode(username || SUPER_ADMIN_USERNAME) || SUPER_ADMIN_USERNAME;
+
+    if (!cleanClinicName || !cleanFullName || !VALID_EMAIL_REGEX.test(cleanEmail) || cleanPassword.length < 10) {
+      res.status(400).json({
+        error: 'Clinic name, Super Admin full name, valid email, and a password of at least 10 characters are required.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const adminId = crypto.randomUUID();
+    const newAdmin: StoredUser = {
+      id: adminId,
+      full_name: cleanFullName,
+      email: cleanEmail,
+      phone: phone ? String(phone).trim() : null,
+      gender: null,
+      date_of_birth: null,
+      address: `${cleanClinicName} Administration`,
+      is_active: true,
+      role: 'super_admin',
+      password_hash: hashPassword(cleanPassword),
+      created_at: now,
+      updated_at: now,
+    };
+
+    db.users.unshift(newAdmin);
+    db.privileged_accounts.push({
+      id: crypto.randomUUID(),
+      user_id: adminId,
+      login_username: cleanUsername,
+      role: 'super_admin',
+      account_type: 'clinic_super_admin',
+      is_immutable: true,
+      created_at: now,
+    });
+
+    db.system_settings.hospital_name = cleanClinicName;
+    if (emergency_phone) db.system_settings.emergency_phone = String(emergency_phone).trim();
+    if (clinic_hours) db.system_settings.clinic_hours = String(clinic_hours).trim();
+    db.system_settings.updated_at = now;
+
+    addActivityLog(db, {
+      actor_id: adminId,
+      actor_name: cleanFullName,
+      actor_role: 'super_admin',
+      action: 'SUPER_ADMIN_INITIALIZED',
+      entity_type: 'system_settings',
+      entity_id: cleanUsername,
+      details: `Completed first-time clinic installation for ${cleanClinicName}.`,
+    });
+    saveDb(db);
+
+    const token = signToken(newAdmin);
+    res.status(201).json({
+      token,
+      user: buildAuthUser(newAdmin),
+      settings: db.system_settings,
+    });
+  });
+
   // =========================================================================
   // AUTHENTICATION (SINGLE-CLINIC STAFF & ADMIN ONLY)
   // =========================================================================
@@ -454,7 +583,7 @@ async function startServer(): Promise<void> {
   // PATIENTS (SEARCH, WALK-IN REGISTRATION, DEMOGRAPHIC UPDATE)
   // =========================================================================
 
-  app.get('/api/patients', requireAuth, requireRole('nurse', 'doctor', 'lab', 'pharmacy', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.get('/api/patients', requireAuth, requireRole('nurse', 'doctor', 'lab', 'pharmacy', 'billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const q = String(req.query.q || '').trim().toLowerCase();
     let list = db.patients
@@ -613,7 +742,7 @@ async function startServer(): Promise<void> {
   // APPOINTMENTS & NURSING CHECK-IN / QUEUE ALLOCATION
   // =========================================================================
 
-  app.get('/api/appointments', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+  app.get('/api/appointments', requireAuth, requireRole('nurse', 'doctor', 'billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const user = req.currentUser!;
     let list = db.appointments;
@@ -1723,6 +1852,266 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
+  // BILLING, INVOICING & CASHIER PAYMENTS
+  // =========================================================================
+
+  function buildInvoiceRecord(db: ReturnType<typeof loadDb>, inv: ReturnType<typeof loadDb>['invoices'][number]): InvoiceRecord {
+    const pat = db.patients.find((p) => p.id === inv.patient_id);
+    const creator = db.users.find((u) => u.id === inv.created_by);
+    const items = db.invoice_items.filter((i) => i.invoice_id === inv.id);
+    const invPayments = db.payments
+      .filter((p) => p.invoice_id === inv.id)
+      .map((p) => ({
+        ...p,
+        invoice_number: inv.invoice_number,
+        patient_name: pat?.full_name || 'Unknown Patient',
+        patient_hospital_number: pat?.hospital_number || '',
+      }))
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+    return {
+      ...inv,
+      patient_name: pat?.full_name || 'Unknown Patient',
+      patient_hospital_number: pat?.hospital_number || '',
+      patient_category: pat?.patient_category || 'Outpatient',
+      patient_member_id: pat?.member_id || null,
+      created_by_name: creator?.full_name || 'Clinic Cashier',
+      items,
+      payments: invPayments,
+    };
+  }
+
+  app.get('/api/billing/invoices', requireAuth, requireRole('billing', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const today = new Date().toISOString().slice(0, 10);
+    const enriched = db.invoices
+      .map((inv) => buildInvoiceRecord(db, inv))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const validInvoices = db.invoices.filter((i) => i.status !== 'Voided');
+    const validInvoiceIds = new Set(validInvoices.map((i) => i.id));
+    const validPayments = db.payments.filter((p) => validInvoiceIds.has(p.invoice_id));
+
+    const methodOrder: PaymentMethod[] = ['Cash', 'POS / Card', 'Bank Transfer', 'HMO Claim'];
+    const by_method = methodOrder.map((method) => {
+      const matching = validPayments.filter((p) => p.payment_method === method);
+      return {
+        method,
+        total: matching.reduce((sum, p) => sum + p.amount, 0),
+        count: matching.length,
+      };
+    });
+
+    const summary: BillingSummary = {
+      todays_collections: validPayments
+        .filter((p) => p.paid_at.slice(0, 10) === today)
+        .reduce((sum, p) => sum + p.amount, 0),
+      total_collected: validPayments.reduce((sum, p) => sum + p.amount, 0),
+      outstanding_balance: validInvoices.reduce((sum, i) => sum + i.balance_due, 0),
+      hmo_receivables: validInvoices
+        .filter((i) => i.billing_type === 'Corporate / HMO')
+        .reduce((sum, i) => sum + i.balance_due, 0),
+      paid_count: validInvoices.filter((i) => i.status === 'Paid').length,
+      unpaid_count: validInvoices.filter((i) => i.status === 'Unpaid').length,
+      partial_count: validInvoices.filter((i) => i.status === 'Partially Paid').length,
+      by_method,
+    };
+
+    res.json({ invoices: enriched, summary });
+  });
+
+  app.post('/api/billing/invoices', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const { patient_id, appointment_id, billing_type, hmo_provider, discount_amount, notes, items } = req.body ?? {};
+
+    const pat = db.patients.find((p) => p.id === patient_id);
+    if (!pat) {
+      res.status(404).json({ error: 'Selected patient was not found.' });
+      return;
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ error: 'At least one billable service or medication line item is required.' });
+      return;
+    }
+
+    const invId = crypto.randomUUID();
+    const validatedItems: InvoiceItem[] = [];
+    let subtotal = 0;
+
+    for (const raw of items) {
+      const desc = String(raw?.description || '').trim();
+      const qty = Math.floor(Number(raw?.quantity));
+      const unitPrice = Math.round(Number(raw?.unit_price) * 100) / 100;
+      const cat = ALLOWED_INVOICE_CATEGORIES.has(raw?.category)
+        ? (raw.category as InvoiceItemCategory)
+        : 'Other';
+
+      if (!desc || !Number.isFinite(qty) || qty < 1 || qty > 1000 || !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 50_000_000) {
+        res.status(400).json({ error: 'Every line item must include a description, valid quantity (>= 1), and non-negative unit price.' });
+        return;
+      }
+
+      const lineTotal = Math.round(qty * unitPrice * 100) / 100;
+      subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+      validatedItems.push({
+        id: crypto.randomUUID(),
+        invoice_id: invId,
+        category: cat,
+        description: desc.slice(0, 200),
+        quantity: qty,
+        unit_price: unitPrice,
+        line_total: lineTotal,
+      });
+    }
+
+    const discount = Math.max(0, Math.round((Number(discount_amount) || 0) * 100) / 100);
+    if (discount > subtotal) {
+      res.status(400).json({ error: 'Discount cannot exceed the invoice subtotal.' });
+      return;
+    }
+
+    const totalAmount = Math.round((subtotal - discount) * 100) / 100;
+    const now = new Date().toISOString();
+    const invoiceNumber = nextCode('INV', db.invoices.map((i) => i.invoice_number));
+
+    const newInvoice = {
+      id: invId,
+      invoice_number: invoiceNumber,
+      patient_id: pat.id,
+      appointment_id: appointment_id ? String(appointment_id) : null,
+      billing_type: billing_type === 'Corporate / HMO' ? ('Corporate / HMO' as const) : ('Self-Pay' as const),
+      hmo_provider: hmo_provider ? String(hmo_provider).trim().slice(0, 140) : null,
+      subtotal,
+      discount_amount: discount,
+      total_amount: totalAmount,
+      amount_paid: 0,
+      balance_due: totalAmount,
+      status: totalAmount === 0 ? ('Paid' as const) : ('Unpaid' as const),
+      notes: notes ? String(notes).trim().slice(0, 500) : null,
+      created_by: user.id,
+      created_at: now,
+      updated_at: now,
+    };
+
+    db.invoices.unshift(newInvoice);
+    db.invoice_items.push(...validatedItems);
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'INVOICE_CREATED',
+      entity_type: 'invoice',
+      entity_id: invoiceNumber,
+      details: `Issued invoice ${invoiceNumber} for ${pat.full_name} totaling ${totalAmount}.`,
+    });
+    saveDb(db);
+    res.status(201).json({ invoice: buildInvoiceRecord(db, newInvoice) });
+  });
+
+  app.post('/api/billing/invoices/:id/payments', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const inv = db.invoices.find((i) => i.id === req.params.id);
+    if (!inv) {
+      res.status(404).json({ error: 'Invoice not found.' });
+      return;
+    }
+    if (inv.status === 'Voided') {
+      res.status(400).json({ error: 'Cannot record payment on a voided invoice.' });
+      return;
+    }
+    if (inv.balance_due <= 0 || inv.status === 'Paid') {
+      res.status(400).json({ error: 'This invoice has already been paid in full.' });
+      return;
+    }
+
+    const { amount, payment_method, reference_code, notes } = req.body ?? {};
+    const payAmount = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      res.status(400).json({ error: 'Payment amount must be greater than zero.' });
+      return;
+    }
+    if (payAmount > inv.balance_due + 0.01) {
+      res.status(400).json({ error: `Payment amount exceeds remaining balance (${inv.balance_due}).` });
+      return;
+    }
+    if (!ALLOWED_PAYMENT_METHODS.has(payment_method)) {
+      res.status(400).json({ error: 'Invalid payment method selected.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const receiptNumber = nextCode('RCT', db.payments.map((p) => p.receipt_number));
+    const payment: PaymentRecord = {
+      id: crypto.randomUUID(),
+      receipt_number: receiptNumber,
+      invoice_id: inv.id,
+      patient_id: inv.patient_id,
+      amount: payAmount,
+      payment_method,
+      reference_code: reference_code ? String(reference_code).trim().slice(0, 100) : null,
+      notes: notes ? String(notes).trim().slice(0, 400) : null,
+      received_by: user.id,
+      received_by_name: user.full_name,
+      paid_at: now,
+    };
+
+    db.payments.unshift(payment);
+    inv.amount_paid = Math.round((inv.amount_paid + payAmount) * 100) / 100;
+    inv.balance_due = Math.max(0, Math.round((inv.total_amount - inv.amount_paid) * 100) / 100);
+    inv.status = inv.balance_due === 0 ? 'Paid' : 'Partially Paid';
+    inv.updated_at = now;
+
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'PAYMENT_RECORDED',
+      entity_type: 'payment',
+      entity_id: receiptNumber,
+      details: `Recorded ${payment_method} payment of ${payAmount} against ${inv.invoice_number} (Status: ${inv.status}).`,
+    });
+    saveDb(db);
+    res.status(201).json({ invoice: buildInvoiceRecord(db, inv), payment });
+  });
+
+  app.patch('/api/billing/invoices/:id/void', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const inv = db.invoices.find((i) => i.id === req.params.id);
+    if (!inv) {
+      res.status(404).json({ error: 'Invoice not found.' });
+      return;
+    }
+    if (inv.status === 'Voided') {
+      res.status(400).json({ error: 'Invoice is already voided.' });
+      return;
+    }
+    if (inv.amount_paid > 0 && user.role === 'billing') {
+      res.status(403).json({ error: 'Only a Clinic Administrator can void an invoice with recorded payments.' });
+      return;
+    }
+
+    const reason = String(req.body?.reason || '').trim();
+    inv.status = 'Voided';
+    inv.balance_due = 0;
+    inv.notes = reason ? `${inv.notes ? `${inv.notes} · ` : ''}Voided: ${reason}` : inv.notes;
+    inv.updated_at = new Date().toISOString();
+
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'INVOICE_VOIDED',
+      entity_type: 'invoice',
+      entity_id: inv.invoice_number,
+      details: reason ? `Voided ${inv.invoice_number}: ${reason}` : `Voided ${inv.invoice_number}.`,
+    });
+    saveDb(db);
+    res.json({ invoice: buildInvoiceRecord(db, inv) });
+  });
+
+  // =========================================================================
   // NOTIFICATIONS
   // =========================================================================
 
@@ -1804,6 +2193,13 @@ async function startServer(): Promise<void> {
       (p) => p.patient_category === 'Corporate / HMO' || Boolean(p.member_id)
     ).length;
 
+    const validInvoices = db.invoices.filter((i) => i.status !== 'Voided');
+    const validInvoiceIds = new Set(validInvoices.map((i) => i.id));
+    const totalRevenue = db.payments
+      .filter((p) => validInvoiceIds.has(p.invoice_id))
+      .reduce((sum, p) => sum + p.amount, 0);
+    const outstandingBalance = validInvoices.reduce((sum, i) => sum + i.balance_due, 0);
+
     res.json({
       stats: {
         total_patients: managedPatients.length,
@@ -1816,6 +2212,8 @@ async function startServer(): Promise<void> {
         pending_labs: db.laboratory_requests.filter((l) => l.status !== 'Completed' && l.status !== 'Reviewed').length,
         pending_prescriptions: db.prescriptions.filter((p) => p.status === 'Pending').length,
         low_stock_medications: db.medications.filter((m) => m.stock_quantity <= m.reorder_level).length,
+        total_revenue: totalRevenue,
+        outstanding_balance: outstandingBalance,
       },
       staff,
       patients: managedPatients,
@@ -2340,7 +2738,7 @@ async function startServer(): Promise<void> {
           });
           return;
         }
-        const validRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'admin'];
+        const validRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'billing', 'admin'];
         if (!validRoles.includes(role)) {
           res.status(400).json({ error: 'Invalid staff role selected.' });
           return;
@@ -2445,7 +2843,7 @@ async function startServer(): Promise<void> {
       return;
     }
     if (role !== undefined) {
-      const validStaffRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'admin'];
+      const validStaffRoles: UserRole[] = ['nurse', 'lab', 'pharmacy', 'doctor', 'billing', 'admin'];
       if (!validStaffRoles.includes(role)) {
         res.status(400).json({ error: 'Invalid staff role selected.' });
         return;
@@ -2544,7 +2942,9 @@ async function startServer(): Promise<void> {
     const admin = req.currentUser!;
     const {
       hospital_name,
+      emergency_phone,
       clinic_hours,
+      announcement,
       max_daily_appointments,
       allow_patient_cancellations,
       appointment_slot_minutes,
@@ -2553,7 +2953,13 @@ async function startServer(): Promise<void> {
     if (hospital_name && String(hospital_name).trim()) {
       db.system_settings.hospital_name = String(hospital_name).trim();
     }
+    if (emergency_phone !== undefined) {
+      db.system_settings.emergency_phone = String(emergency_phone).trim();
+    }
     if (clinic_hours) db.system_settings.clinic_hours = String(clinic_hours).trim();
+    if (announcement !== undefined) {
+      db.system_settings.announcement = String(announcement).trim();
+    }
     if (max_daily_appointments !== undefined) {
       db.system_settings.max_daily_appointments = Math.max(10, Number(max_daily_appointments));
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -9,15 +9,18 @@ import {
   HeartPulse,
   Lock,
   Pill,
+  Receipt,
   ShieldCheck,
   Stethoscope,
   Syringe,
+  Wrench,
 } from 'lucide-react';
 import { getRoleDashboardPath, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { api } from '../lib/api';
 
 interface ClinicStation {
-  id: 'admin' | 'nurse' | 'doctor' | 'lab' | 'pharmacy';
+  id: 'admin' | 'nurse' | 'doctor' | 'lab' | 'pharmacy' | 'billing';
   step: string;
   title: string;
   roleLabel: string;
@@ -84,6 +87,17 @@ const CLINIC_STATIONS: ClinicStation[] = [
     iconBg: 'bg-[#059669] text-white',
     icon: <Pill className="h-4 w-4" />,
   },
+  {
+    id: 'billing',
+    step: '06',
+    title: 'Billing & Cashier',
+    roleLabel: 'Cashier',
+    email: 'billing@medcorehms.com',
+    summary: 'Patient invoicing, cash/POS/transfer/HMO payments & printable receipts.',
+    cardBg: 'bg-[#FFF0F3] border-[#E11D48]/25',
+    iconBg: 'bg-[#E11D48] text-white',
+    icon: <Receipt className="h-4 w-4" />,
+  },
 ];
 
 export function ClinicLoginPage() {
@@ -103,6 +117,23 @@ export function ClinicLoginPage() {
       navigate(getRoleDashboardPath(user.role), { replace: true });
     }
   }, [user, navigate]);
+
+  useEffect(() => {
+    let active = true;
+    api.setup
+      .status()
+      .then((res) => {
+        if (active && res.needs_setup) {
+          navigate('/setup', { replace: true });
+        }
+      })
+      .catch(() => {
+        // Non-blocking on login page
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   const handleSelectStation = (station: ClinicStation) => {
     setSelectedStation(station.id);
@@ -140,10 +171,17 @@ export function ClinicLoginPage() {
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-6 text-xs font-semibold text-[#050038]/70">
-            <span>Single-Clinic Staff Software</span>
-            <span className="h-4 w-px bg-[#050038]/15" aria-hidden="true" />
-            <span className="font-mono text-[#4262FF]">PHP (PDO) · MySQL</span>
+          <div className="flex items-center gap-4 text-xs font-semibold text-[#050038]/70">
+            <span className="hidden md:inline">Single-Clinic Staff Software</span>
+            <span className="hidden md:inline h-4 w-px bg-[#050038]/15" aria-hidden="true" />
+            <span className="hidden sm:inline font-mono text-[#4262FF]">PHP (PDO) · MySQL</span>
+            <Link
+              to="/setup"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#050038]/15 bg-[#FAFAFC] px-2.5 py-1.5 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] transition-colors"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              <span>Setup Check</span>
+            </Link>
           </div>
         </div>
       </header>
@@ -165,12 +203,12 @@ export function ClinicLoginPage() {
               </h1>
               <p className="mt-3 text-base leading-relaxed text-[#050038]/70">
                 Built strictly for your clinic administrator and staff — reception, nursing,
-                physicians, laboratory, and pharmacy operating together on your own PHP and MySQL
-                server.
+                physicians, laboratory, pharmacy, and billing operating together on your own PHP and
+                MySQL server.
               </p>
             </div>
 
-            {/* Miro Selection Frame around the 5 interactive station nodes */}
+            {/* Miro Selection Frame around the 6 interactive station nodes */}
             <div className="relative mt-7 rounded-2xl border-2 border-[#4262FF] bg-white/75 p-4 sm:p-5 backdrop-blur-[2px]">
               {/* Miro 4 Selection Corner Handles */}
               <span className="pointer-events-none absolute -top-1.5 -left-1.5 h-3 w-3 rounded-[3px] border-2 border-[#4262FF] bg-white" />
@@ -182,7 +220,7 @@ export function ClinicLoginPage() {
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#4262FF]">
                   Clinic Desk Flow · Click any desk to pre-fill staff login
                 </span>
-                <span className="font-mono text-[11px] text-[#050038]/50">5 Active Desks</span>
+                <span className="font-mono text-[11px] text-[#050038]/50">6 Active Desks</span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -225,36 +263,6 @@ export function ClinicLoginPage() {
                     </button>
                   );
                 })}
-
-                {/* Sixth visual slot: Architectural connector card showing direct flow */}
-                <div className="flex flex-col justify-between rounded-xl border-[1.5px] border-dashed border-[#050038]/20 bg-[#FAFAFC] p-4">
-                  <div>
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#050038]/55">
-                      Direct Clinic Control
-                    </p>
-                    <p className="mt-2 font-display text-sm font-bold text-[#050038]">
-                      No Public Patient Portal
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#050038]/65">
-                      Patients are registered and managed internally by reception, nursing, and
-                      clinic administration.
-                    </p>
-                  </div>
-                  <svg
-                    viewBox="0 0 180 28"
-                    className="mt-3 h-7 w-full text-[#4262FF]"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <circle cx="10" cy="14" r="5" fill="#FFD02F" stroke="#050038" strokeWidth="1.5" />
-                    <path d="M18 14 H56" stroke="#4262FF" strokeWidth="2" strokeDasharray="4 3" />
-                    <circle cx="64" cy="14" r="5" fill="#4262FF" />
-                    <path d="M72 14 H112" stroke="#4262FF" strokeWidth="2" strokeDasharray="4 3" />
-                    <circle cx="120" cy="14" r="5" fill="#059669" />
-                    <path d="M128 14 H164" stroke="#050038" strokeWidth="2" />
-                    <path d="M160 9 L167 14 L160 19" stroke="#050038" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
               </div>
             </div>
           </section>

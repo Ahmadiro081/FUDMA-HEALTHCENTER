@@ -5,6 +5,7 @@ import {
   Clock,
   FlaskConical,
   Microscope,
+  Printer,
 } from 'lucide-react';
 import {
   Bar,
@@ -16,6 +17,10 @@ import {
   YAxis,
 } from 'recharts';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import {
+  PrintableDocumentModal,
+  type PrintableDocument,
+} from '../components/print/PrintableDocumentModal';
 import { EmptyState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -41,6 +46,7 @@ export function LabDashboard() {
     scientist_remarks: '',
   });
   const [submittingResult, setSubmittingResult] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
 
   const loadLabs = useCallback(async () => {
     setLoading(true);
@@ -365,6 +371,16 @@ export function LabDashboard() {
                                   {req.result ? 'Edit Result' : 'Enter Result'}
                                 </button>
                               )}
+                              {req.result && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPrintDoc({ type: 'lab', request: req })}
+                                  className="inline-flex items-center gap-1 rounded border border-[#050038]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  <span>Print</span>
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -405,7 +421,17 @@ export function LabDashboard() {
                           {r.patient_name} ({r.patient_hospital_number}) · Ordered by {r.doctor_name}
                         </span>
                       </div>
-                      <StatusBadge status={r.status} />
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={r.status} />
+                        <button
+                          type="button"
+                          onClick={() => setPrintDoc({ type: 'lab', request: r })}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>Print Report</span>
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-2 text-sm font-bold text-[#050038]">{r.test_name}</p>
                     <p className="mt-1 text-sm text-slate-700">{r.result?.findings}</p>
@@ -420,6 +446,7 @@ export function LabDashboard() {
           )}
         </div>
       )}
+      <PrintableDocumentModal document={printDoc} onClose={() => setPrintDoc(null)} />
     </DashboardLayout>
   );
 }

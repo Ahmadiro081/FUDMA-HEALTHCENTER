@@ -48,6 +48,8 @@ final class AdminController
             'pending_labs'          => (int) $pdo->query("SELECT COUNT(*) FROM laboratory_requests WHERE status <> 'Completed'")->fetchColumn(),
             'pending_prescriptions' => (int) $pdo->query("SELECT COUNT(*) FROM prescriptions WHERE status IN ('Pending', 'Partially Dispensed')")->fetchColumn(),
             'low_stock_medications' => (int) $pdo->query('SELECT COUNT(*) FROM medications WHERE stock_quantity <= reorder_level')->fetchColumn(),
+            'total_revenue'         => (float) $pdo->query("SELECT COALESCE(SUM(p.amount), 0) FROM payments p INNER JOIN invoices i ON i.id = p.invoice_id WHERE i.status <> 'Voided'")->fetchColumn(),
+            'outstanding_balance'   => (float) $pdo->query("SELECT COALESCE(SUM(balance_due), 0) FROM invoices WHERE status <> 'Voided'")->fetchColumn(),
         ];
 
         $staffRows = $pdo->query(
@@ -89,8 +91,8 @@ final class AdminController
         $role = Http::cleanString($body['role'] ?? 'nurse', 24);
 
         $allowedRoles = $user['role'] === 'super_admin'
-            ? ['admin', 'doctor', 'nurse', 'lab', 'pharmacy']
-            : ['doctor', 'nurse', 'lab', 'pharmacy'];
+            ? ['admin', 'doctor', 'nurse', 'lab', 'pharmacy', 'billing']
+            : ['doctor', 'nurse', 'lab', 'pharmacy', 'billing'];
 
         if ($fullName === '' || !Http::isValidEmail($email) || strlen($password) < 8 || !in_array($role, $allowedRoles, true)) {
             Http::error(400, 'Valid full name, email, password (8+ chars), and permitted role are required.');
@@ -166,6 +168,12 @@ final class AdminController
         $body = Http::jsonBody();
         $nextActive = array_key_exists('is_active', $body) ? ((bool) $body['is_active'] ? 1 : 0) : (int) $target['is_active'];
         $nextRole = Http::cleanString($body['role'] ?? $target['role'], 24);
+        $validRoles = $user['role'] === 'super_admin'
+            ? ['admin', 'doctor', 'nurse', 'lab', 'pharmacy', 'billing']
+            : ['doctor', 'nurse', 'lab', 'pharmacy', 'billing'];
+        if (!in_array($nextRole, $validRoles, true)) {
+            Http::error(400, 'Invalid or unauthorized staff role selected.');
+        }
         $bumpVersion = ($nextActive === 0) ? 1 : 0;
 
         $upd = $pdo->prepare('UPDATE users SET role = ?, is_active = ?, token_version = token_version + ? WHERE id = ?');

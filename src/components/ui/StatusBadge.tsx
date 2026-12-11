@@ -22,7 +22,8 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'available' ||
     normalized === 'approved' ||
     normalized === 'normal' ||
-    normalized === 'active'
+    normalized === 'active' ||
+    normalized === 'paid'
   ) {
     colorClass = 'bg-[#E6FAF2] text-[#047857] border-[#059669]/25';
     Icon = CheckCircle2;
@@ -42,6 +43,7 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'pending' ||
     normalized === 'awaiting lab' ||
     normalized === 'partially dispensed' ||
+    normalized === 'partially paid' ||
     normalized === 'rescheduled' ||
     normalized === 'urgent' ||
     normalized === 'abnormal'
@@ -54,10 +56,15 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'emergency' ||
     normalized === 'critical' ||
     normalized === 'stat' ||
-    normalized === 'inactive'
+    normalized === 'inactive' ||
+    normalized === 'unpaid' ||
+    normalized === 'voided'
   ) {
     colorClass = 'bg-[#FFE4E6] text-[#BE123C] border-[#E11D48]/25';
-    Icon = normalized === 'cancelled' || normalized === 'unavailable' ? XCircle : AlertTriangle;
+    Icon =
+      normalized === 'cancelled' || normalized === 'unavailable' || normalized === 'voided'
+        ? XCircle
+        : AlertTriangle;
   } else {
     Icon = FileCheck2;
   }

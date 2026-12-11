@@ -8,12 +8,15 @@ import type {
   Consultation,
   Department,
   DoctorRecord,
+  InvoiceItem,
+  InvoiceStatus,
   LaboratoryRequest,
   LaboratoryResult,
   Medication,
   PatientCategory,
   PatientRecord,
   PatientVital,
+  PaymentRecord,
   PharmacyDispensing,
   Prescription,
   PrescriptionItem,
@@ -86,6 +89,25 @@ export interface PrivilegedAccountEntry {
   created_at: string;
 }
 
+export interface StoredInvoice {
+  id: string;
+  invoice_number: string;
+  patient_id: string;
+  appointment_id: string | null;
+  billing_type: 'Self-Pay' | 'Corporate / HMO';
+  hmo_provider: string | null;
+  subtotal: number;
+  discount_amount: number;
+  total_amount: number;
+  amount_paid: number;
+  balance_due: number;
+  status: InvoiceStatus;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface DatabaseState {
   users: StoredUser[];
   departments: Department[];
@@ -100,6 +122,9 @@ export interface DatabaseState {
   prescriptions: StoredPrescription[];
   prescription_items: PrescriptionItem[];
   pharmacy_dispensing: PharmacyDispensing[];
+  invoices: StoredInvoice[];
+  invoice_items: InvoiceItem[];
+  payments: PaymentRecord[];
   notifications: AppNotification[];
   activity_logs: ActivityLog[];
   system_settings: SystemSettings;
@@ -223,7 +248,9 @@ function createInitialSeed(): DatabaseState {
     id: 'set10000-0000-4000-8000-000000000001',
     hospital_name: 'MedCore Private Clinic',
     institution_name: 'MedCore Clinic Management Suite',
+    emergency_phone: '+234 800 555 0199',
     clinic_hours: '08:00 - 20:00 (24/7 Urgent Care & Triage)',
+    announcement: 'Digital outpatient triage, laboratory reporting, pharmacy stock control, and cashier billing are active.',
     max_daily_appointments: 150,
     allow_patient_cancellations: true,
     appointment_slot_minutes: 30,
@@ -264,6 +291,9 @@ function createInitialSeed(): DatabaseState {
       prescriptions: [],
       prescription_items: [],
       pharmacy_dispensing: [],
+      invoices: [],
+      invoice_items: [],
+      payments: [],
       notifications: [],
       activity_logs: [],
       system_settings,
@@ -279,6 +309,7 @@ function createInitialSeed(): DatabaseState {
   const uNurseId = 'u1000000-0000-4000-8000-000000000004';
   const uLabId = 'u1000000-0000-4000-8000-000000000005';
   const uPharmId = 'u1000000-0000-4000-8000-000000000006';
+  const uBillingId = 'u1000000-0000-4000-8000-000000000007';
 
   const users: StoredUser[] = [
     {
@@ -361,6 +392,20 @@ function createInitialSeed(): DatabaseState {
       address: 'Dispensary Wing, Ground Floor',
       is_active: true,
       role: 'pharmacy',
+      password_hash: defaultPassHash,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: uBillingId,
+      full_name: 'Aisha Suleiman',
+      email: 'billing@medcorehms.com',
+      phone: '+234 807 411 2290',
+      gender: 'Female',
+      date_of_birth: '1991-07-14',
+      address: 'Billing & Cashier Desk, Main Reception',
+      is_active: true,
+      role: 'billing',
       password_hash: defaultPassHash,
       created_at: now,
       updated_at: now,
@@ -1012,6 +1057,162 @@ function createInitialSeed(): DatabaseState {
     },
   ];
 
+  const inv1Id = 'inv10000-0000-4000-8000-000000000001';
+  const inv2Id = 'inv10000-0000-4000-8000-000000000002';
+  const inv3Id = 'inv10000-0000-4000-8000-000000000003';
+
+  const invoices: StoredInvoice[] = [
+    {
+      id: inv1Id,
+      invoice_number: 'INV-2026-1001',
+      patient_id: pat1Id,
+      appointment_id: appt1Id,
+      billing_type: 'Self-Pay',
+      hmo_provider: null,
+      subtotal: 27000,
+      discount_amount: 0,
+      total_amount: 27000,
+      amount_paid: 27000,
+      balance_due: 0,
+      status: 'Paid',
+      notes: 'Outpatient fever visit, malaria panel, and antimalarial course settled in full.',
+      created_by: uBillingId,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: inv2Id,
+      invoice_number: 'INV-2026-1002',
+      patient_id: pat2Id,
+      appointment_id: appt2Id,
+      billing_type: 'Self-Pay',
+      hmo_provider: null,
+      subtotal: 21500,
+      discount_amount: 1500,
+      total_amount: 20000,
+      amount_paid: 12000,
+      balance_due: 8000,
+      status: 'Partially Paid',
+      notes: 'Consultation deposit paid via Bank Transfer; balance payable after lab review.',
+      created_by: uBillingId,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: inv3Id,
+      invoice_number: 'INV-2026-1003',
+      patient_id: pat3Id,
+      appointment_id: appt3Id,
+      billing_type: 'Corporate / HMO',
+      hmo_provider: 'Hygeia / Corporate Retainer',
+      subtotal: 43000,
+      discount_amount: 0,
+      total_amount: 43000,
+      amount_paid: 0,
+      balance_due: 43000,
+      status: 'Unpaid',
+      notes: 'Hypertension specialist review + fasting lipid & glucose laboratory panel.',
+      created_by: uBillingId,
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  const invoice_items: InvoiceItem[] = [
+    {
+      id: 'invi1000-0000-4000-8000-000000000001',
+      invoice_id: inv1Id,
+      category: 'Consultation',
+      description: 'General Outpatient Physician Consultation',
+      quantity: 1,
+      unit_price: 15000,
+      line_total: 15000,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000002',
+      invoice_id: inv1Id,
+      category: 'Laboratory',
+      description: 'Malaria Parasite (MP) & PCV Test',
+      quantity: 1,
+      unit_price: 6500,
+      line_total: 6500,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000003',
+      invoice_id: inv1Id,
+      category: 'Pharmacy',
+      description: 'Coartem 80/480mg Course + Paracetamol 500mg',
+      quantity: 1,
+      unit_price: 5500,
+      line_total: 5500,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000004',
+      invoice_id: inv2Id,
+      category: 'Consultation',
+      description: 'General Outpatient Physician Consultation',
+      quantity: 1,
+      unit_price: 15000,
+      line_total: 15000,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000005',
+      invoice_id: inv2Id,
+      category: 'Procedure',
+      description: 'Nursing Triage & Nebulization Care',
+      quantity: 1,
+      unit_price: 6500,
+      line_total: 6500,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000006',
+      invoice_id: inv3Id,
+      category: 'Consultation',
+      description: 'Internal Medicine Specialist Consultation',
+      quantity: 1,
+      unit_price: 25000,
+      line_total: 25000,
+    },
+    {
+      id: 'invi1000-0000-4000-8000-000000000007',
+      invoice_id: inv3Id,
+      category: 'Laboratory',
+      description: 'Fasting Blood Glucose & Lipid Profile',
+      quantity: 1,
+      unit_price: 18000,
+      line_total: 18000,
+    },
+  ];
+
+  const payments: PaymentRecord[] = [
+    {
+      id: 'pay10000-0000-4000-8000-000000000001',
+      receipt_number: 'RCT-2026-1001',
+      invoice_id: inv1Id,
+      patient_id: pat1Id,
+      amount: 27000,
+      payment_method: 'POS / Card',
+      reference_code: 'POS-882410',
+      notes: 'Paid in full at main reception POS terminal.',
+      received_by: uBillingId,
+      received_by_name: 'Aisha Suleiman',
+      paid_at: now,
+    },
+    {
+      id: 'pay10000-0000-4000-8000-000000000002',
+      receipt_number: 'RCT-2026-1002',
+      invoice_id: inv2Id,
+      patient_id: pat2Id,
+      amount: 12000,
+      payment_method: 'Bank Transfer',
+      reference_code: 'TRF-449012',
+      notes: 'Initial deposit confirmed.',
+      received_by: uBillingId,
+      received_by_name: 'Aisha Suleiman',
+      paid_at: now,
+    },
+  ];
+
   return {
     users,
     departments,
@@ -1026,6 +1227,9 @@ function createInitialSeed(): DatabaseState {
     prescriptions,
     prescription_items,
     pharmacy_dispensing,
+    invoices,
+    invoice_items,
+    payments,
     notifications,
     activity_logs,
     system_settings,
@@ -1060,6 +1264,15 @@ export function loadDb(): DatabaseState {
     const parsed = JSON.parse(raw) as DatabaseState;
     if (!Array.isArray(parsed.privileged_accounts)) {
       parsed.privileged_accounts = [];
+    }
+    if (!Array.isArray(parsed.invoices)) {
+      parsed.invoices = [];
+    }
+    if (!Array.isArray(parsed.invoice_items)) {
+      parsed.invoice_items = [];
+    }
+    if (!Array.isArray(parsed.payments)) {
+      parsed.payments = [];
     }
     cachedState = parsed;
     return cachedState;

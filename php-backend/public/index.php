@@ -15,6 +15,8 @@ require_once __DIR__ . '/../src/Auth.php';
 require_once __DIR__ . '/../src/Controllers/AuthController.php';
 require_once __DIR__ . '/../src/Controllers/ClinicalController.php';
 require_once __DIR__ . '/../src/Controllers/DiagnosticsPharmacyController.php';
+require_once __DIR__ . '/../src/Controllers/BillingController.php';
+require_once __DIR__ . '/../src/Controllers/SetupController.php';
 require_once __DIR__ . '/../src/Controllers/AdminController.php';
 
 Http::applySecurityAndCorsHeaders();
@@ -40,6 +42,14 @@ try {
     }
 
     $pdo = Database::connection();
+
+    // --- First-Time Clinic Setup Wizard ---
+    if ($method === 'GET' && $path === '/api/setup/status') {
+        SetupController::status($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/setup/initialize') {
+        SetupController::initialize($pdo);
+    }
 
     // --- Single-Clinic Staff & Admin Auth ---
     if ($method === 'POST' && $path === '/api/auth/login') {
@@ -137,6 +147,20 @@ try {
     }
     if ($method === 'PATCH' && preg_match('#^/api/(?:prescriptions|pharmacy/prescriptions)/([^/]+)$#', $path, $m)) {
         DiagnosticsPharmacyController::dispensePrescription($pdo, $m[1]);
+    }
+
+    // --- Billing, Invoicing & Cashier Payments ---
+    if ($method === 'GET' && $path === '/api/billing/invoices') {
+        BillingController::listInvoices($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/billing/invoices') {
+        BillingController::createInvoice($pdo);
+    }
+    if ($method === 'POST' && preg_match('#^/api/billing/invoices/([^/]+)/payments$#', $path, $m)) {
+        BillingController::recordPayment($pdo, $m[1]);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/billing/invoices/([^/]+)/void$#', $path, $m)) {
+        BillingController::voidInvoice($pdo, $m[1]);
     }
 
     // --- Notifications ---

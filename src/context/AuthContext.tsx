@@ -19,6 +19,7 @@ const STAFF_ROLES: ReadonlySet<UserRole> = new Set([
   'nurse',
   'lab',
   'pharmacy',
+  'billing',
 ]);
 
 export function getRoleDashboardPath(role: UserRole): string {
@@ -31,6 +32,8 @@ export function getRoleDashboardPath(role: UserRole): string {
       return '/clinic/laboratory';
     case 'pharmacy':
       return '/clinic/pharmacy';
+    case 'billing':
+      return '/clinic/billing';
     case 'admin':
     case 'super_admin':
       return '/clinic/admin';
@@ -49,6 +52,8 @@ export function getRoleLabel(role: UserRole): string {
       return 'Medical Laboratory';
     case 'pharmacy':
       return 'Clinic Pharmacy';
+    case 'billing':
+      return 'Billing & Cashier';
     case 'admin':
       return 'Clinic Administrator';
     case 'super_admin':

@@ -6,6 +6,7 @@ import {
   Package,
   Pill,
   Plus,
+  Printer,
 } from 'lucide-react';
 import {
   Bar,
@@ -17,6 +18,10 @@ import {
   YAxis,
 } from 'recharts';
 import { DashboardLayout, type SidebarNavItem } from '../components/DashboardLayout';
+import {
+  PrintableDocumentModal,
+  type PrintableDocument,
+} from '../components/print/PrintableDocumentModal';
 import { EmptyState, LoadingSkeleton } from '../components/ui/EmptyState';
 import { StatCard } from '../components/ui/StatCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -35,6 +40,7 @@ export function PharmacyDashboard() {
   const [selectedRx, setSelectedRx] = useState<Prescription | null>(null);
   const [dispenseNotes, setDispenseNotes] = useState('');
   const [dispensing, setDispensing] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
 
   // Add Medication Form
   const [showAddMed, setShowAddMed] = useState(false);
@@ -244,13 +250,23 @@ export function PharmacyDashboard() {
                     {selectedRx.patient_name} ({selectedRx.patient_hospital_number}) · Prescribed by {selectedRx.doctor_name}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRx(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-[#050038]"
-                >
-                  Close
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPrintDoc({ type: 'prescription', prescription: selectedRx })}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Rx</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRx(null)}
+                    className="text-xs font-semibold text-slate-500 hover:text-[#050038]"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
 
               <div className="divide-y divide-slate-100">
@@ -375,17 +391,27 @@ export function PharmacyDashboard() {
                           <td className="py-3 px-4">
                             <StatusBadge status={rx.status} />
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedRx(rx);
-                                setDispenseNotes(rx.pharmacist_notes || '');
-                              }}
-                              className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
-                            >
-                              {rx.status === 'Dispensed' ? 'View' : 'Verify & Dispense'}
-                            </button>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPrintDoc({ type: 'prescription', prescription: rx })}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Print Rx</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedRx(rx);
+                                  setDispenseNotes(rx.pharmacist_notes || '');
+                                }}
+                                className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
+                              >
+                                {rx.status === 'Dispensed' ? 'View' : 'Verify & Dispense'}
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -559,6 +585,7 @@ export function PharmacyDashboard() {
                     <th className="py-3 px-4">Dispensed By</th>
                     <th className="py-3 px-4">Notes</th>
                     <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Document</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -575,6 +602,16 @@ export function PharmacyDashboard() {
                         <td className="py-3 px-4">
                           <StatusBadge status={rx.status} />
                         </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setPrintDoc({ type: 'prescription', prescription: rx })}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#050038]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF]"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print Rx</span>
+                          </button>
+                        </td>
                       </tr>
                     ))}
                 </tbody>
@@ -583,6 +620,7 @@ export function PharmacyDashboard() {
           )}
         </div>
       )}
+      <PrintableDocumentModal document={printDoc} onClose={() => setPrintDoc(null)} />
     </DashboardLayout>
   );
 }

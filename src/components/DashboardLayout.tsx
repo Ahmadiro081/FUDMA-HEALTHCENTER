@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Pill,
+  Receipt,
   ShieldCheck,
   Stethoscope,
   Syringe,
@@ -40,6 +41,7 @@ const ADMIN_DESK_SWITCHER = [
   { path: '/clinic/doctor', label: 'Doctor', icon: Stethoscope },
   { path: '/clinic/laboratory', label: 'Lab', icon: FlaskConical },
   { path: '/clinic/pharmacy', label: 'Pharmacy', icon: Pill },
+  { path: '/clinic/billing', label: 'Billing', icon: Receipt },
 ];
 
 export function DashboardLayout({

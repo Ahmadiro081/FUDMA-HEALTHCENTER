@@ -4,6 +4,7 @@ import type {
   AppNotification,
   Appointment,
   AuthUser,
+  BillingSummary,
   BulkPatientImportInputRow,
   BulkPatientImportSummary,
   BulkPatientPreviewRow,
@@ -11,13 +12,18 @@ import type {
   CreatePatientPayload,
   Department,
   DoctorRecord,
+  InvoiceItemCategory,
+  InvoiceRecord,
   LaboratoryRequest,
   ManagedPatientSummary,
   Medication,
   PatientDetailRecord,
   PatientRecord,
   PatientVital,
+  PaymentMethod,
+  PaymentRecord,
   Prescription,
+  SetupStatusResponse,
   StaffAccountSummary,
   SystemSettings,
   UpdatePatientPayload,
@@ -98,10 +104,70 @@ export const api = {
     logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
     me: () => request<{ user: AuthUser }>('/api/auth/me'),
   },
+  setup: {
+    status: () => request<SetupStatusResponse>('/api/setup/status'),
+    initialize: (payload: {
+      hospital_name: string;
+      emergency_phone?: string;
+      clinic_hours?: string;
+      full_name: string;
+      email: string;
+      username?: string;
+      phone?: string;
+      password: string;
+    }) =>
+      request<{ token: string; user: AuthUser; settings: SystemSettings }>('/api/setup/initialize', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+  },
   reference: {
     departments: () => request<{ departments: Department[] }>('/api/departments'),
     doctors: () => request<{ doctors: DoctorRecord[] }>('/api/doctors'),
     publicSettings: () => request<{ settings: SystemSettings }>('/api/settings/public'),
+  },
+  billing: {
+    listInvoices: () =>
+      request<{ invoices: InvoiceRecord[]; summary: BillingSummary }>('/api/billing/invoices'),
+    createInvoice: (payload: {
+      patient_id: string;
+      appointment_id?: string | null;
+      billing_type: 'Self-Pay' | 'Corporate / HMO';
+      hmo_provider?: string;
+      discount_amount?: number;
+      notes?: string;
+      items: Array<{
+        category: InvoiceItemCategory;
+        description: string;
+        quantity: number;
+        unit_price: number;
+      }>;
+    }) =>
+      request<{ invoice: InvoiceRecord }>('/api/billing/invoices', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    recordPayment: (
+      invoiceId: string,
+      payload: {
+        amount: number;
+        payment_method: PaymentMethod;
+        reference_code?: string;
+        notes?: string;
+      }
+    ) =>
+      request<{ invoice: InvoiceRecord; payment: PaymentRecord }>(
+        `/api/billing/invoices/${invoiceId}/payments`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      ),
+    voidInvoice: (invoiceId: string, reason?: string) =>
+      request<{ invoice: InvoiceRecord }>(`/api/billing/invoices/${invoiceId}/void`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      }),
   },
   patients: {
     list: (q?: string) =>
