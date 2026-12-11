@@ -75,6 +75,41 @@ final class AuthController
         Http::json(200, ['ok' => true]);
     }
 
+    public static function changePassword(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        $body = Http::jsonBody();
+        $currentPassword = (string) ($body['current_password'] ?? '');
+        $newPassword = (string) ($body['new_password'] ?? '');
+
+        if ($currentPassword === '' || $newPassword === '') {
+            Http::error(400, 'Current password and new password are required.');
+        }
+        if (strlen($newPassword) < 8) {
+            Http::error(400, 'New password must be at least 8 characters long.');
+        }
+        if ($newPassword === $currentPassword) {
+            Http::error(400, 'New password must differ from your current password.');
+        }
+
+        $fetch = $pdo->prepare('SELECT password_hash, token_version FROM users WHERE id = ? LIMIT 1');
+        $fetch->execute([$user['id']]);
+        $row = $fetch->fetch();
+        if (!$row || !password_verify($currentPassword, (string) $row['password_hash'])) {
+            Http::error(401, 'Current password is incorrect.');
+        }
+
+        $nextVersion = ((int) ($row['token_version'] ?? 1)) + 1;
+        $upd = $pdo->prepare('UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?');
+        $upd->execute([password_hash($newPassword, PASSWORD_DEFAULT), $nextVersion, $user['id']]);
+
+        Auth::logActivity($pdo, $user, 'PASSWORD_CHANGED', 'user', (string) $user['id'], 'Updated own account password and rotated session token');
+        Http::json(200, [
+            'ok'    => true,
+            'token' => Auth::issueToken((string) $user['id'], $nextVersion),
+        ]);
+    }
+
     /**
      * One-time Clinic Super Administrator setup when zero super_admin accounts exist.
      */

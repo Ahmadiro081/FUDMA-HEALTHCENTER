@@ -73,6 +73,35 @@ final class DiagnosticsPharmacyController
             'Pending',
         ]);
 
+        // Auto-queue billable laboratory charge for Billing & Cashier desk
+        $tariffStmt = $pdo->query("SELECT name, unit_price FROM service_tariffs WHERE category = 'Laboratory' AND is_active = 1");
+        $labTariffs = $tariffStmt->fetchAll();
+        $unitPrice = 3500.00;
+        $lowerTest = strtolower($testName);
+        foreach ($labTariffs as $t) {
+            $tName = strtolower((string) $t['name']);
+            if ($tName !== '' && (str_contains($tName, $lowerTest) || str_contains($lowerTest, explode(' ', $tName)[0]))) {
+                $unitPrice = (float) $t['unit_price'];
+                break;
+            }
+        }
+        $qStmt = $pdo->prepare(
+            'INSERT INTO billing_charge_queue (id, patient_id, source, source_id, category, description, quantity, unit_price, line_total, status, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)'
+        );
+        $qStmt->execute([
+            Http::uuid(),
+            $patientId,
+            'Laboratory',
+            $id,
+            'Laboratory',
+            "Lab Test: {$testName}",
+            $unitPrice,
+            $unitPrice,
+            'Pending',
+            $user['id'],
+        ]);
+
         Auth::logActivity($pdo, $user, 'LAB_REQUEST_CREATED', 'laboratory_request', $id, "Ordered {$testName}");
         Http::json(201, ['request' => ['id' => $id, 'status' => 'Pending']]);
     }
@@ -321,23 +350,44 @@ final class DiagnosticsPharmacyController
             }
 
             if ($nextStatus === 'Dispensed' && $rx['status'] !== 'Dispensed') {
-                $iStmt = $pdo->prepare('SELECT medication_id, quantity FROM prescription_items WHERE prescription_id = ?');
+                $iStmt = $pdo->prepare('SELECT medication_id, medication_name, quantity FROM prescription_items WHERE prescription_id = ?');
                 $iStmt->execute([$rxId]);
                 $items = $iStmt->fetchAll();
 
-                $lockMed = $pdo->prepare('SELECT id, stock_quantity FROM medications WHERE id = ? FOR UPDATE');
+                $lockMed = $pdo->prepare('SELECT id, stock_quantity, unit_price FROM medications WHERE id = ? FOR UPDATE');
                 $deductMed = $pdo->prepare('UPDATE medications SET stock_quantity = ? WHERE id = ?');
+                $queueIns = $pdo->prepare(
+                    'INSERT INTO billing_charge_queue (id, patient_id, source, source_id, category, description, quantity, unit_price, line_total, status, created_by)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
 
                 foreach ($items as $it) {
-                    if (empty($it['medication_id'])) {
-                        continue;
+                    $qty = max(1, (int) $it['quantity']);
+                    $unitPrice = 1000.00;
+                    if (!empty($it['medication_id'])) {
+                        $lockMed->execute([$it['medication_id']]);
+                        $med = $lockMed->fetch();
+                        if ($med) {
+                            $newQty = max(0, (int) $med['stock_quantity'] - $qty);
+                            $deductMed->execute([$newQty, $med['id']]);
+                            $unitPrice = (float) $med['unit_price'];
+                        }
                     }
-                    $lockMed->execute([$it['medication_id']]);
-                    $med = $lockMed->fetch();
-                    if ($med) {
-                        $newQty = max(0, (int) $med['stock_quantity'] - (int) $it['quantity']);
-                        $deductMed->execute([$newQty, $med['id']]);
-                    }
+                    $lineTotal = round($unitPrice * $qty, 2);
+                    $medName = (string) ($it['medication_name'] ?? 'Medication');
+                    $queueIns->execute([
+                        Http::uuid(),
+                        $rx['patient_id'],
+                        'Pharmacy',
+                        $rxId,
+                        'Pharmacy',
+                        "Dispensed: {$medName}",
+                        $qty,
+                        $unitPrice,
+                        $lineTotal,
+                        'Pending',
+                        $user['id'],
+                    ]);
                 }
             }
 

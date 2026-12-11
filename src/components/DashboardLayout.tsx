@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BedDouble,
   Bell,
   CheckCheck,
   FlaskConical,
   HeartPulse,
+  KeyRound,
   LogOut,
   Menu,
   Pill,
@@ -15,7 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { getRoleLabel, useAuth } from '../context/AuthContext';
-import { api } from '../lib/api';
+import { useToast } from '../context/ToastContext';
+import { api, setStoredToken } from '../lib/api';
 import type { AppNotification } from '../types/hospital';
 
 export interface SidebarNavItem {
@@ -39,6 +42,7 @@ const ADMIN_DESK_SWITCHER = [
   { path: '/clinic/admin', label: 'Admin', icon: ShieldCheck },
   { path: '/clinic/nursing', label: 'Nursing', icon: Syringe },
   { path: '/clinic/doctor', label: 'Doctor', icon: Stethoscope },
+  { path: '/clinic/wards', label: 'Wards', icon: BedDouble },
   { path: '/clinic/laboratory', label: 'Lab', icon: FlaskConical },
   { path: '/clinic/pharmacy', label: 'Pharmacy', icon: Pill },
   { path: '/clinic/billing', label: 'Billing', icon: Receipt },
@@ -54,13 +58,22 @@ export function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
+  // Self-service Change Password modal state
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
+
   const isAdminUser = user?.role === 'admin' || user?.role === 'super_admin';
+  const canAccessWards = user?.role === 'nurse' || user?.role === 'doctor';
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -94,6 +107,34 @@ export function DashboardLayout({
   const handleSignOut = async () => {
     await logout();
     navigate('/', { replace: true });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      showToast('New password must be at least 8 characters.', 'error');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('New password and confirmation do not match.', 'error');
+      return;
+    }
+    setSavingPw(true);
+    try {
+      const res = await api.auth.changePassword(currentPassword, newPassword);
+      if (res.token) {
+        setStoredToken(res.token);
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwModalOpen(false);
+      showToast('Password updated and other sessions revoked.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update password', 'error');
+    } finally {
+      setSavingPw(false);
+    }
   };
 
   const sidebarContent = (
@@ -181,24 +222,75 @@ export function DashboardLayout({
             </div>
           </div>
         )}
+        {/* Clinical Staff Quick Link to Inpatient Wards & Primary Desk */}
+        {!isAdminUser && canAccessWards && (
+          <div className="pt-4 mt-4 border-t border-[#050038]/10">
+            <p className="px-3 pb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#050038]/45">
+              Clinical Workspaces
+            </p>
+            <div className="space-y-1.5 px-1">
+              <Link
+                to={user?.role === 'doctor' ? '/clinic/doctor' : '/clinic/nursing'}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                  location.pathname === '/clinic/doctor' || location.pathname === '/clinic/nursing'
+                    ? 'border-[#4262FF] bg-[#E8F1FF] text-[#4262FF]'
+                    : 'border-[#050038]/10 bg-[#FAFAFC] text-[#050038]/75 hover:border-[#4262FF]/40'
+                }`}
+              >
+                {user?.role === 'doctor' ? (
+                  <Stethoscope className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <Syringe className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{user?.role === 'doctor' ? 'Doctor Console' : 'Nursing Triage'}</span>
+              </Link>
+              <Link
+                to="/clinic/wards"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                  location.pathname.startsWith('/clinic/wards')
+                    ? 'border-[#4262FF] bg-[#E8F1FF] text-[#4262FF]'
+                    : 'border-[#050038]/10 bg-[#FAFAFC] text-[#050038]/75 hover:border-[#4262FF]/40'
+                }`}
+              >
+                <BedDouble className="h-3.5 w-3.5 shrink-0" />
+                <span>Inpatient Wards & Beds</span>
+              </Link>
+            </div>
+          </div>
+        )}
       </nav>
 
-      {/* Staff Identity & Sign Out */}
+      {/* Staff Identity, Password & Sign Out */}
       <div className="p-3.5 border-t border-[#050038]/10 bg-[#FAFAFC]">
-        <div className="mb-3 rounded-xl border border-[#050038]/10 bg-white px-3 py-2.5">
+        <div className="mb-2.5 rounded-xl border border-[#050038]/10 bg-white px-3 py-2.5">
           <p className="text-xs font-bold text-[#050038] truncate">{user?.full_name}</p>
           <p className="text-[11px] text-[#050038]/60 truncate">
             {user ? getRoleLabel(user.role) : ''}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border-[1.5px] border-[#050038]/15 bg-white text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setPwModalOpen(true);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-[#050038]/12 bg-white text-xs font-semibold text-[#050038]/80 hover:border-[#4262FF] hover:text-[#4262FF] transition-colors"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Change Password</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border-[1.5px] border-[#050038]/15 bg-white text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -344,6 +436,93 @@ export function DashboardLayout({
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>
+
+      {/* Self-service Change Password Modal */}
+      {pwModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050038]/40 p-4"
+          onClick={() => setPwModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border-[1.5px] border-[#050038]/12 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#050038]/10 flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-[#050038]">
+                  Change My Password
+                </h3>
+                <p className="text-xs text-[#050038]/60">
+                  Revokes older sessions across other devices immediately.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPwModalOpen(false)}
+                className="p-1.5 rounded-lg text-[#050038]/50 hover:bg-[#FAFAFC]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleChangePassword} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#050038] mb-1">
+                  Current Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#050038]/15 text-sm focus:outline-none focus:border-[#4262FF]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#050038] mb-1">
+                  New Password (min. 8 characters)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#050038]/15 text-sm focus:outline-none focus:border-[#4262FF]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#050038] mb-1">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#050038]/15 text-sm focus:outline-none focus:border-[#4262FF]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[#050038]/15 text-xs font-bold text-[#050038]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPw}
+                  className="px-5 py-2 rounded-xl bg-[#4262FF] text-white text-xs font-bold hover:bg-[#314EE6] disabled:opacity-50"
+                >
+                  {savingPw ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

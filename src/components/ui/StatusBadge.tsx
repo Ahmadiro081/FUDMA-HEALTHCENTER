@@ -23,7 +23,9 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'approved' ||
     normalized === 'normal' ||
     normalized === 'active' ||
-    normalized === 'paid'
+    normalized === 'paid' ||
+    normalized === 'billed' ||
+    normalized === 'discharged'
   ) {
     colorClass = 'bg-[#E6FAF2] text-[#047857] border-[#059669]/25';
     Icon = CheckCircle2;
@@ -32,7 +34,9 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'in progress' ||
     normalized === 'processing' ||
     normalized === 'checked in' ||
-    normalized === 'sample collected'
+    normalized === 'sample collected' ||
+    normalized === 'admitted' ||
+    normalized === 'occupied'
   ) {
     colorClass = 'bg-[#E8F1FF] text-[#2D4BE0] border-[#4262FF]/25';
     Icon =
@@ -46,7 +50,8 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'partially paid' ||
     normalized === 'rescheduled' ||
     normalized === 'urgent' ||
-    normalized === 'abnormal'
+    normalized === 'abnormal' ||
+    normalized === 'maintenance'
   ) {
     colorClass = 'bg-[#FFF5C2] text-[#050038] border-[#EAB308]/40';
     Icon = normalized === 'partially dispensed' ? Pill : Clock;
@@ -58,11 +63,15 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'stat' ||
     normalized === 'inactive' ||
     normalized === 'unpaid' ||
-    normalized === 'voided'
+    normalized === 'voided' ||
+    normalized === 'waived'
   ) {
     colorClass = 'bg-[#FFE4E6] text-[#BE123C] border-[#E11D48]/25';
     Icon =
-      normalized === 'cancelled' || normalized === 'unavailable' || normalized === 'voided'
+      normalized === 'cancelled' ||
+      normalized === 'unavailable' ||
+      normalized === 'voided' ||
+      normalized === 'waived'
         ? XCircle
         : AlertTriangle;
   } else {

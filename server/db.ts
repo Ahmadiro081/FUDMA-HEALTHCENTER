@@ -17,17 +17,24 @@ import type {
   PatientRecord,
   PatientVital,
   PaymentRecord,
+  PendingBillingCharge,
   PharmacyDispensing,
   Prescription,
   PrescriptionItem,
   Profile,
+  ServiceTariff,
   SystemSettings,
   UserRole,
+  WardAdmission,
+  WardBed,
+  WardRecord,
+  WardRoundNote,
 } from '../src/types/hospital.ts';
 
 export interface StoredUser extends Profile {
   password_hash: string;
   role: UserRole;
+  token_version?: number;
 }
 
 export interface StoredDoctor {
@@ -108,6 +115,25 @@ export interface StoredInvoice {
   updated_at: string;
 }
 
+export interface StoredWard extends Omit<WardRecord, 'beds'> {}
+
+export interface StoredWardBed extends Omit<WardBed, 'current_admission'> {}
+
+export interface StoredWardAdmission
+  extends Omit<
+    WardAdmission,
+    | 'patient_name'
+    | 'patient_hospital_number'
+    | 'patient_category'
+    | 'ward_name'
+    | 'bed_number'
+    | 'admitting_doctor_name'
+    | 'admitted_by_name'
+    | 'days_admitted'
+    | 'estimated_bed_charge'
+    | 'rounds'
+  > {}
+
 export interface DatabaseState {
   users: StoredUser[];
   departments: Department[];
@@ -125,6 +151,12 @@ export interface DatabaseState {
   invoices: StoredInvoice[];
   invoice_items: InvoiceItem[];
   payments: PaymentRecord[];
+  service_tariffs: ServiceTariff[];
+  billing_charge_queue: PendingBillingCharge[];
+  wards: StoredWard[];
+  beds: StoredWardBed[];
+  admissions: StoredWardAdmission[];
+  ward_rounds: WardRoundNote[];
   notifications: AppNotification[];
   activity_logs: ActivityLog[];
   system_settings: SystemSettings;
@@ -294,6 +326,12 @@ function createInitialSeed(): DatabaseState {
       invoices: [],
       invoice_items: [],
       payments: [],
+      service_tariffs: [],
+      billing_charge_queue: [],
+      wards: [],
+      beds: [],
+      admissions: [],
+      ward_rounds: [],
       notifications: [],
       activity_logs: [],
       system_settings,
@@ -1213,6 +1251,276 @@ function createInitialSeed(): DatabaseState {
     },
   ];
 
+  const service_tariffs: ServiceTariff[] = [
+    {
+      id: 'trf10000-0000-4000-8000-000000000001',
+      code: 'CONS-GEN',
+      name: 'General Outpatient Consultation',
+      category: 'Consultation',
+      unit_price: 15000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000002',
+      code: 'CONS-SPEC',
+      name: 'Consultant Specialist Review',
+      category: 'Consultation',
+      unit_price: 25000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000003',
+      code: 'LAB-MP',
+      name: 'Malaria Parasite (MP) & PCV',
+      category: 'Laboratory',
+      unit_price: 6500,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000004',
+      code: 'LAB-FBC',
+      name: 'Automated Full Blood Count (FBC)',
+      category: 'Laboratory',
+      unit_price: 9000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000005',
+      code: 'LAB-LIPID',
+      name: 'Fasting Blood Glucose & Lipid Profile',
+      category: 'Laboratory',
+      unit_price: 18000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000006',
+      code: 'LAB-URINE',
+      name: 'Urinalysis & Microscopy',
+      category: 'Laboratory',
+      unit_price: 4500,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000007',
+      code: 'PROC-DRESS',
+      name: 'Nursing Triage, Nebulization & Wound Dressing',
+      category: 'Procedure',
+      unit_price: 5000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000008',
+      code: 'PHARM-STD',
+      name: 'Standard Clinic Medication Pack',
+      category: 'Pharmacy',
+      unit_price: 3500,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'trf10000-0000-4000-8000-000000000009',
+      code: 'WARD-GEN',
+      name: 'General Inpatient Bed Charge (Per Day)',
+      category: 'Ward / Bed',
+      unit_price: 18000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  const billing_charge_queue: PendingBillingCharge[] = [
+    {
+      id: 'chg10000-0000-4000-8000-000000000001',
+      patient_id: pat3Id,
+      appointment_id: appt3Id,
+      source_type: 'Laboratory',
+      source_reference_id: labReq2Id,
+      tariff_id: 'trf10000-0000-4000-8000-000000000005',
+      category: 'Laboratory',
+      description: 'Lab Order LAB-2026-0402: Fasting Blood Glucose & Lipid Profile',
+      quantity: 1,
+      unit_price: 18000,
+      line_total: 18000,
+      status: 'Pending',
+      invoice_id: null,
+      created_by: uDoc2Id,
+      created_at: now,
+    },
+    {
+      id: 'chg10000-0000-4000-8000-000000000002',
+      patient_id: pat2Id,
+      appointment_id: appt2Id,
+      source_type: 'Consultation',
+      source_reference_id: appt2Id,
+      tariff_id: 'trf10000-0000-4000-8000-000000000007',
+      category: 'Procedure',
+      description: 'Nursing Triage, Nebulization & Wound Dressing',
+      quantity: 1,
+      unit_price: 5000,
+      line_total: 5000,
+      status: 'Pending',
+      invoice_id: null,
+      created_by: uNurseId,
+      created_at: now,
+    },
+  ];
+
+  const wardMaleId = 'wrd10000-0000-4000-8000-000000000001';
+  const wardMatId = 'wrd10000-0000-4000-8000-000000000002';
+  const wardExecId = 'wrd10000-0000-4000-8000-000000000003';
+  const wardObsId = 'wrd10000-0000-4000-8000-000000000004';
+
+  const wards: StoredWard[] = [
+    {
+      id: wardMaleId,
+      name: 'General Male Ward',
+      code: 'GMW',
+      ward_type: 'General',
+      daily_rate: 18000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: wardMatId,
+      name: 'Female & Maternity Ward',
+      code: 'FMW',
+      ward_type: 'Maternity',
+      daily_rate: 22000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: wardExecId,
+      name: 'Private Executive Suite',
+      code: 'EXEC',
+      ward_type: 'Private',
+      daily_rate: 45000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: wardObsId,
+      name: 'Emergency Observation Bay',
+      code: 'OBS',
+      ward_type: 'Observation',
+      daily_rate: 12000,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  const adm1Id = 'adm10000-0000-4000-8000-000000000001';
+  const adm2Id = 'adm10000-0000-4000-8000-000000000002';
+  const bedGmw1Id = 'bed10000-0000-4000-8000-000000000001';
+  const bedFmw1Id = 'bed10000-0000-4000-8000-000000000005';
+
+  const beds: StoredWardBed[] = [
+    { id: bedGmw1Id, ward_id: wardMaleId, bed_number: 'GMW-01', status: 'Occupied', current_admission_id: adm1Id, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000002', ward_id: wardMaleId, bed_number: 'GMW-02', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000003', ward_id: wardMaleId, bed_number: 'GMW-03', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000004', ward_id: wardMaleId, bed_number: 'GMW-04', status: 'Maintenance', current_admission_id: null, updated_at: now },
+    { id: bedFmw1Id, ward_id: wardMatId, bed_number: 'FMW-01', status: 'Occupied', current_admission_id: adm2Id, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000006', ward_id: wardMatId, bed_number: 'FMW-02', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000007', ward_id: wardMatId, bed_number: 'FMW-03', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000008', ward_id: wardExecId, bed_number: 'EXEC-01', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000009', ward_id: wardExecId, bed_number: 'EXEC-02', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000010', ward_id: wardObsId, bed_number: 'OBS-01', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000011', ward_id: wardObsId, bed_number: 'OBS-02', status: 'Available', current_admission_id: null, updated_at: now },
+    { id: 'bed10000-0000-4000-8000-000000000012', ward_id: wardObsId, bed_number: 'OBS-03', status: 'Available', current_admission_id: null, updated_at: now },
+  ];
+
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString();
+
+  const admissions: StoredWardAdmission[] = [
+    {
+      id: adm1Id,
+      admission_code: 'ADM-2026-1001',
+      patient_id: pat1Id,
+      ward_id: wardMaleId,
+      bed_id: bedGmw1Id,
+      admitting_doctor_id: doc1Id,
+      admitting_diagnosis: 'Severe Febrile Malaria — IV Hydration & Monitoring',
+      daily_rate: 18000,
+      status: 'Admitted',
+      admitted_at: twoDaysAgo,
+      discharged_at: null,
+      discharge_summary: null,
+      admitted_by: uNurseId,
+      discharged_by: null,
+      created_at: twoDaysAgo,
+      updated_at: now,
+    },
+    {
+      id: adm2Id,
+      admission_code: 'ADM-2026-1002',
+      patient_id: pat4Id,
+      ward_id: wardMatId,
+      bed_id: bedFmw1Id,
+      admitting_doctor_id: doc2Id,
+      admitting_diagnosis: 'Antenatal Blood Pressure Observation (32 Weeks)',
+      daily_rate: 22000,
+      status: 'Admitted',
+      admitted_at: oneDayAgo,
+      discharged_at: null,
+      discharge_summary: null,
+      admitted_by: uNurseId,
+      discharged_by: null,
+      created_at: oneDayAgo,
+      updated_at: now,
+    },
+  ];
+
+  const ward_rounds: WardRoundNote[] = [
+    {
+      id: 'rnd10000-0000-4000-8000-000000000001',
+      admission_id: adm1Id,
+      recorded_by: uNurseId,
+      recorded_by_name: 'Nurse Zainab Lawal',
+      note_type: 'Vitals Check',
+      clinical_note: 'Morning vitals stable: Temp 36.9°C, BP 118/74 mmHg, SpO2 99%. IV drip running smoothly.',
+      created_at: now,
+    },
+    {
+      id: 'rnd10000-0000-4000-8000-000000000002',
+      admission_id: adm1Id,
+      recorded_by: uDoc1Id,
+      recorded_by_name: 'Dr. Amina Bello-Sani',
+      note_type: 'Doctor Round',
+      clinical_note: 'Afebrile for 18 hours, tolerating oral fluids well. Plan for discharge review tomorrow morning.',
+      created_at: now,
+    },
+    {
+      id: 'rnd10000-0000-4000-8000-000000000003',
+      admission_id: adm2Id,
+      recorded_by: uNurseId,
+      recorded_by_name: 'Nurse Zainab Lawal',
+      note_type: 'Nursing Round',
+      clinical_note: 'Fetal heart rate 144 bpm regular, maternal BP 126/80 mmHg. Resting comfortably.',
+      created_at: now,
+    },
+  ];
+
   return {
     users,
     departments,
@@ -1230,6 +1538,12 @@ function createInitialSeed(): DatabaseState {
     invoices,
     invoice_items,
     payments,
+    service_tariffs,
+    billing_charge_queue,
+    wards,
+    beds,
+    admissions,
+    ward_rounds,
     notifications,
     activity_logs,
     system_settings,
@@ -1262,18 +1576,16 @@ export function loadDb(): DatabaseState {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
     const parsed = JSON.parse(raw) as DatabaseState;
-    if (!Array.isArray(parsed.privileged_accounts)) {
-      parsed.privileged_accounts = [];
-    }
-    if (!Array.isArray(parsed.invoices)) {
-      parsed.invoices = [];
-    }
-    if (!Array.isArray(parsed.invoice_items)) {
-      parsed.invoice_items = [];
-    }
-    if (!Array.isArray(parsed.payments)) {
-      parsed.payments = [];
-    }
+    if (!Array.isArray(parsed.privileged_accounts)) parsed.privileged_accounts = [];
+    if (!Array.isArray(parsed.invoices)) parsed.invoices = [];
+    if (!Array.isArray(parsed.invoice_items)) parsed.invoice_items = [];
+    if (!Array.isArray(parsed.payments)) parsed.payments = [];
+    if (!Array.isArray(parsed.service_tariffs)) parsed.service_tariffs = [];
+    if (!Array.isArray(parsed.billing_charge_queue)) parsed.billing_charge_queue = [];
+    if (!Array.isArray(parsed.wards)) parsed.wards = [];
+    if (!Array.isArray(parsed.beds)) parsed.beds = [];
+    if (!Array.isArray(parsed.admissions)) parsed.admissions = [];
+    if (!Array.isArray(parsed.ward_rounds)) parsed.ward_rounds = [];
     cachedState = parsed;
     return cachedState;
   } catch {

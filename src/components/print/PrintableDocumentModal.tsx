@@ -5,13 +5,15 @@ import type {
   InvoiceRecord,
   LaboratoryRequest,
   Prescription,
+  ShiftClosingReport,
   SystemSettings,
 } from '../../types/hospital';
 
 export type PrintableDocument =
   | { type: 'invoice'; invoice: InvoiceRecord }
   | { type: 'lab'; request: LaboratoryRequest }
-  | { type: 'prescription'; prescription: Prescription };
+  | { type: 'prescription'; prescription: Prescription }
+  | { type: 'shift_report'; report: ShiftClosingReport };
 
 interface PrintableDocumentModalProps {
   document: PrintableDocument | null;
@@ -85,7 +87,9 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
         : `Clinic Invoice · ${document.invoice.invoice_number}`
       : document.type === 'lab'
       ? `Laboratory Report · ${document.request.request_code}`
-      : `Clinic Prescription · ${document.prescription.prescription_code}`;
+      : document.type === 'prescription'
+      ? `Clinic Prescription · ${document.prescription.prescription_code}`
+      : `End-of-Day Shift Closing Report · ${document.report.report_date}`;
 
   return (
     <div
@@ -156,14 +160,18 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
                       : 'Clinic Billing Invoice'
                     : document.type === 'lab'
                     ? 'Verified Laboratory Report'
-                    : 'Official Clinic Prescription (Rx)'}
+                    : document.type === 'prescription'
+                    ? 'Official Clinic Prescription (Rx)'
+                    : 'End-of-Day Shift Closing Report'}
                 </p>
                 <p className="font-mono text-sm font-bold text-[#050038] mt-1">
                   {document.type === 'invoice'
                     ? document.invoice.invoice_number
                     : document.type === 'lab'
                     ? document.request.request_code
-                    : document.prescription.prescription_code}
+                    : document.type === 'prescription'
+                    ? document.prescription.prescription_code
+                    : document.report.report_date}
                 </p>
                 <p className="text-[11px] font-mono text-slate-500 mt-0.5">
                   Printed: {printedAt}
@@ -588,6 +596,111 @@ export function PrintableDocumentModal({ document, onClose }: PrintableDocumentM
                     <p className="text-[11px] text-slate-500">
                       {document.prescription.dispensing_records?.[0]?.dispensed_by_name ||
                         'Clinic Pharmacy Unit'}
+                    </p>
+                  </div>
+                </footer>
+              </div>
+            )}
+
+            {/* 4. END-OF-DAY SHIFT CLOSING REPORT BODY */}
+            {document.type === 'shift_report' && (
+              <div className="mt-6 space-y-6">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase text-slate-500">Cash</p>
+                    <p className="font-mono font-bold text-[#050038] mt-1 tabular-nums">
+                      {formatNaira(document.report.cash_total)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase text-slate-500">POS / Card</p>
+                    <p className="font-mono font-bold text-[#050038] mt-1 tabular-nums">
+                      {formatNaira(document.report.pos_total)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase text-slate-500">Transfer</p>
+                    <p className="font-mono font-bold text-[#050038] mt-1 tabular-nums">
+                      {formatNaira(document.report.transfer_total)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase text-slate-500">HMO Claim</p>
+                    <p className="font-mono font-bold text-[#050038] mt-1 tabular-nums">
+                      {formatNaira(document.report.hmo_total)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase text-[#4262FF]">Grand Total</p>
+                    <p className="font-mono font-extrabold text-[#4262FF] mt-1 tabular-nums">
+                      {formatNaira(document.report.grand_total)}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Cashier Shift Breakdown ({document.report.total_receipts} receipts)
+                  </h3>
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-y border-slate-300 bg-slate-50 text-slate-700">
+                        <th className="py-2.5 px-3 text-left font-semibold">Cashier</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">Receipts</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">Cash</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">POS</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">Transfer</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">HMO</th>
+                        <th className="py-2.5 px-3 text-right font-semibold">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {document.report.cashiers.map((row) => (
+                        <tr key={row.cashier_id}>
+                          <td className="py-2.5 px-3 font-semibold text-[#050038]">
+                            {row.cashier_name}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {row.receipt_count}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {formatNaira(row.cash_total)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {formatNaira(row.pos_total)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {formatNaira(row.transfer_total)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {formatNaira(row.hmo_total)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold tabular-nums text-[#050038]">
+                            {formatNaira(row.grand_total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <footer className="grid grid-cols-2 gap-8 pt-8 border-t border-slate-200 text-xs">
+                  <div>
+                    <div className="h-10 border-b border-dashed border-slate-400" />
+                    <p className="mt-1.5 font-semibold text-[#050038]">
+                      Prepared By (Billing / Cashier Lead)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Shift Date: {document.report.report_date}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <div className="h-10 border-b border-dashed border-slate-400" />
+                    <p className="mt-1.5 font-semibold text-[#050038]">
+                      Verified By (Clinic Administrator / Owner)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Cash &amp; bank settlement reconciliation sign-off
                     </p>
                   </div>
                 </footer>

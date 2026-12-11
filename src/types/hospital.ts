@@ -483,6 +483,9 @@ export interface AdminOverviewStats {
   low_stock_medications: number;
   total_revenue?: number;
   outstanding_balance?: number;
+  active_admissions?: number;
+  available_beds?: number;
+  pending_auto_bills?: number;
 }
 
 export type InvoiceStatus = 'Unpaid' | 'Partially Paid' | 'Paid' | 'Voided';
@@ -569,4 +572,151 @@ export interface SetupStatusResponse {
   super_admin_configured: boolean;
   departments_count: number;
 }
+
+export interface ServiceTariff {
+  id: string;
+  code: string;
+  name: string;
+  category: InvoiceItemCategory;
+  unit_price: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PendingChargeSource = 'Laboratory' | 'Pharmacy' | 'Ward / Bed' | 'Consultation' | 'Manual';
+export type PendingChargeStatus = 'Pending' | 'Billed' | 'Waived';
+
+export interface PendingBillingCharge {
+  id: string;
+  patient_id: string;
+  patient_name?: string;
+  patient_hospital_number?: string;
+  patient_category?: PatientCategory;
+  appointment_id: string | null;
+  source_type: PendingChargeSource;
+  source_reference_id: string | null;
+  tariff_id: string | null;
+  category: InvoiceItemCategory;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  status: PendingChargeStatus;
+  invoice_id: string | null;
+  created_by: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+}
+
+export type WardType = 'General' | 'Maternity' | 'Private' | 'Pediatric' | 'Observation';
+export type BedStatus = 'Available' | 'Occupied' | 'Maintenance';
+export type AdmissionStatus = 'Admitted' | 'Discharged';
+export type WardRoundNoteType = 'Nursing Round' | 'Doctor Round' | 'Medication Given' | 'Vitals Check';
+
+export interface WardBed {
+  id: string;
+  ward_id: string;
+  bed_number: string;
+  status: BedStatus;
+  current_admission_id: string | null;
+  updated_at: string;
+  current_admission?: WardAdmission | null;
+}
+
+export interface WardRecord {
+  id: string;
+  name: string;
+  code: string;
+  ward_type: WardType;
+  daily_rate: number;
+  is_active: boolean;
+  beds: WardBed[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WardRoundNote {
+  id: string;
+  admission_id: string;
+  recorded_by: string;
+  recorded_by_name: string;
+  note_type: WardRoundNoteType;
+  clinical_note: string;
+  created_at: string;
+}
+
+export interface WardAdmission {
+  id: string;
+  admission_code: string;
+  patient_id: string;
+  patient_name?: string;
+  patient_hospital_number?: string;
+  patient_category?: PatientCategory;
+  ward_id: string;
+  ward_name?: string;
+  bed_id: string;
+  bed_number?: string;
+  admitting_doctor_id: string | null;
+  admitting_doctor_name?: string | null;
+  admitting_diagnosis: string;
+  daily_rate: number;
+  status: AdmissionStatus;
+  admitted_at: string;
+  discharged_at: string | null;
+  discharge_summary: string | null;
+  admitted_by: string;
+  admitted_by_name?: string;
+  discharged_by: string | null;
+  days_admitted?: number;
+  estimated_bed_charge?: number;
+  rounds?: WardRoundNote[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WardsOverviewResponse {
+  wards: WardRecord[];
+  admissions: WardAdmission[];
+  stats: {
+    total_beds: number;
+    occupied_beds: number;
+    available_beds: number;
+    maintenance_beds: number;
+    active_admissions: number;
+  };
+}
+
+export interface CashierShiftRow {
+  cashier_id: string;
+  cashier_name: string;
+  receipt_count: number;
+  cash_total: number;
+  pos_total: number;
+  transfer_total: number;
+  hmo_total: number;
+  grand_total: number;
+}
+
+export interface ShiftClosingReport {
+  report_date: string;
+  total_receipts: number;
+  cash_total: number;
+  pos_total: number;
+  transfer_total: number;
+  hmo_total: number;
+  grand_total: number;
+  cashiers: CashierShiftRow[];
+  receipts: PaymentRecord[];
+}
+
+export interface ClinicBackupSnapshot {
+  exported_at: string;
+  schema_version: string;
+  hospital_name: string;
+  exported_by: string;
+  counts: Record<string, number>;
+  data: Record<string, unknown>;
+}
+
 

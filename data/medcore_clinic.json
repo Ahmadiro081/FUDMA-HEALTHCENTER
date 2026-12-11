@@ -10,9 +10,10 @@
       "address": "Admin Wing, MedCore Private Clinic",
       "is_active": true,
       "role": "super_admin",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "7f1fe49d58a160b4bf28b979973236d4:d0d32eb0b149f14b3bcc922d656bb7d7e85af94b665e301c20c01f04e9caca9d0ced61e64f45f2c35c8ff95de38fe7dbd53ac56617674321d7a73c28a5fe2e07",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:51.012Z",
+      "token_version": 3
     },
     {
       "id": "u1000000-0000-4000-8000-000000000002",
@@ -24,9 +25,9 @@
       "address": "Consulting Suite 1, MedCore Private Clinic",
       "is_active": true,
       "role": "doctor",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "u1000000-0000-4000-8000-000000000003",
@@ -38,9 +39,9 @@
       "address": "Consulting Suite 2, MedCore Private Clinic",
       "is_active": true,
       "role": "doctor",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "u1000000-0000-4000-8000-000000000004",
@@ -52,9 +53,9 @@
       "address": "Triage Station, Main Outpatient Hall",
       "is_active": true,
       "role": "nurse",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "u1000000-0000-4000-8000-000000000005",
@@ -66,9 +67,9 @@
       "address": "Diagnostics Wing, First Floor",
       "is_active": true,
       "role": "lab",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "u1000000-0000-4000-8000-000000000006",
@@ -80,9 +81,9 @@
       "address": "Dispensary Wing, Ground Floor",
       "is_active": true,
       "role": "pharmacy",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "u1000000-0000-4000-8000-000000000007",
@@ -94,9 +95,9 @@
       "address": "Billing & Cashier Desk, Main Reception",
       "is_active": true,
       "role": "billing",
-      "password_hash": "802a9612a598f2e87f2a6da46126fd76:6cf6a234caadde3dd028deebbf6c93f1ac62c14184748fb8971b3bd25725519b627f97b73cd990765751279ebf35e89557bebb034d10cb2ff15bec7bfafaba2c",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "password_hash": "b8844c6aca71ecc26dc492bb92d4881c:251473c7524572b4ee18af9189f7a0b6448882ecfdaee17be2d0ee03253a4663fb02e6ac12df242418b6f877f3db858951e146c87a3b310ccd76e7179cb02e75",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "departments": [
@@ -107,8 +108,8 @@
       "description": "Primary private clinic consultations, acute care visits, and family medicine reviews.",
       "location": "Ground Floor, Wing A",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "d1000000-0000-4000-8000-000000000002",
@@ -117,8 +118,8 @@
       "description": "Front-desk check-in, vital signs assessment, and clinical doctor queue allocation.",
       "location": "Main Reception Hall",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "d1000000-0000-4000-8000-000000000003",
@@ -127,8 +128,8 @@
       "description": "Hematology, clinical chemistry, malaria parasitology, and microbiology testing.",
       "location": "First Floor, Diagnostic Wing",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "d1000000-0000-4000-8000-000000000004",
@@ -137,8 +138,8 @@
       "description": "Prescription verification, controlled dispensing, and live medication stock control.",
       "location": "Ground Floor, Wing C",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "d1000000-0000-4000-8000-000000000005",
@@ -147,8 +148,8 @@
       "description": "Chronic care management for hypertension, diabetes, cardiology, and preventive wellness.",
       "location": "First Floor, Wing B",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "d1000000-0000-4000-8000-000000000006",
@@ -157,8 +158,8 @@
       "description": "Antenatal care, pediatric consultations, immunization, and postnatal reviews.",
       "location": "Second Floor, East Wing",
       "is_active": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "patients": [
@@ -182,8 +183,8 @@
       "gender": "Male",
       "date_of_birth": "1994-05-14",
       "address": "14 Ahmadu Bello Way, Victoria District",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "pat10000-0000-4000-8000-000000000002",
@@ -205,8 +206,8 @@
       "gender": "Female",
       "date_of_birth": "1992-08-21",
       "address": "8 Unity Crescent, GRA",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "pat10000-0000-4000-8000-000000000003",
@@ -228,8 +229,8 @@
       "gender": "Male",
       "date_of_birth": "1979-12-03",
       "address": "27 Parkview Estate, Central District",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "pat10000-0000-4000-8000-000000000004",
@@ -251,8 +252,8 @@
       "gender": "Female",
       "date_of_birth": "1988-03-19",
       "address": "5 Palm Grove Close, Ikeja",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "doctors": [
@@ -265,8 +266,8 @@
       "license_number": "MDCN/R/44812",
       "consultation_room": "Consult Suite 1",
       "is_available": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "doc10000-0000-4000-8000-000000000002",
@@ -277,8 +278,8 @@
       "license_number": "MDCN/R/39105",
       "consultation_room": "Consult Suite 2",
       "is_available": true,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "appointments": [
@@ -294,11 +295,11 @@
       "reason": "Persistent fever, headache, and generalized body weakness for 2 days.",
       "status": "Completed",
       "queue_number": 1,
-      "checked_in_at": "2026-12-11T05:45:05.993Z",
+      "checked_in_at": "2026-12-11T06:01:46.195Z",
       "checked_in_by": "u1000000-0000-4000-8000-000000000004",
       "notes": "Seen and discharged with prescription.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "app10000-0000-4000-8000-000000000002",
@@ -312,11 +313,11 @@
       "reason": "Sore throat, dry cough, and mild evening chills.",
       "status": "Waiting",
       "queue_number": 2,
-      "checked_in_at": "2026-12-11T05:45:05.993Z",
+      "checked_in_at": "2026-12-11T06:01:46.195Z",
       "checked_in_by": "u1000000-0000-4000-8000-000000000004",
       "notes": "Vitals logged at Nursing Station; queued for Consult Suite 1.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "app10000-0000-4000-8000-000000000003",
@@ -330,11 +331,11 @@
       "reason": "Monthly blood pressure monitoring and medication refill review.",
       "status": "In Consultation",
       "queue_number": 3,
-      "checked_in_at": "2026-12-11T05:45:05.993Z",
+      "checked_in_at": "2026-12-11T06:01:46.195Z",
       "checked_in_by": "u1000000-0000-4000-8000-000000000004",
       "notes": "Patient currently in Consult Suite 2.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "app10000-0000-4000-8000-000000000004",
@@ -351,8 +352,8 @@
       "checked_in_at": null,
       "checked_in_by": null,
       "notes": null,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "vitals": [
@@ -370,8 +371,8 @@
       "height_cm": 176,
       "triage_notes": "Febrile on arrival; hydrated orally.",
       "priority": "Urgent",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "vit10000-0000-4000-8000-000000000002",
@@ -387,8 +388,8 @@
       "height_cm": 165,
       "triage_notes": "Alert and oriented; mild pharyngeal discomfort noted.",
       "priority": "Normal",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "vit10000-0000-4000-8000-000000000003",
@@ -404,8 +405,8 @@
       "height_cm": 176,
       "triage_notes": "Routine BP check prior to physician review.",
       "priority": "Normal",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "consultations": [
@@ -421,8 +422,8 @@
       "follow_up_date": "2026-12-12",
       "follow_up_notes": "Return to Outpatient Clinic if fever persists beyond 48 hours.",
       "status": "Completed",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "con10000-0000-4000-8000-000000000002",
@@ -436,8 +437,8 @@
       "follow_up_date": "2027-01-10",
       "follow_up_notes": "Review lab results once submitted by Medical Diagnostics Lab.",
       "status": "Awaiting Lab",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "laboratory_requests": [
@@ -453,8 +454,8 @@
       "urgency": "Urgent",
       "status": "Reviewed",
       "assigned_lab_staff": "u1000000-0000-4000-8000-000000000005",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "lab10000-0000-4000-8000-000000000002",
@@ -468,8 +469,8 @@
       "urgency": "Routine",
       "status": "Pending",
       "assigned_lab_staff": null,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "laboratory_results": [
@@ -483,9 +484,9 @@
       "interpretation": "Abnormal",
       "scientist_remarks": "Thick and thin blood film examined under 100x oil immersion.",
       "reviewed_by_doctor": true,
-      "reviewed_at": "2026-12-11T05:45:05.993Z",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "reviewed_at": "2026-12-11T06:01:46.195Z",
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "medications": [
@@ -501,8 +502,8 @@
       "reorder_level": 30,
       "unit_label": "Courses",
       "expiry_date": "2027-08-30",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000002",
@@ -516,8 +517,8 @@
       "reorder_level": 40,
       "unit_label": "Packs",
       "expiry_date": "2027-11-15",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000003",
@@ -531,8 +532,8 @@
       "reorder_level": 80,
       "unit_label": "Blister Packs",
       "expiry_date": "2028-02-20",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000004",
@@ -546,8 +547,8 @@
       "reorder_level": 25,
       "unit_label": "Packs",
       "expiry_date": "2027-06-10",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000005",
@@ -561,8 +562,8 @@
       "reorder_level": 25,
       "unit_label": "Packs",
       "expiry_date": "2027-10-14",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000006",
@@ -576,8 +577,8 @@
       "reorder_level": 30,
       "unit_label": "Packs",
       "expiry_date": "2027-12-01",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000007",
@@ -591,8 +592,8 @@
       "reorder_level": 20,
       "unit_label": "Packs",
       "expiry_date": "2027-05-25",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "med10000-0000-4000-8000-000000000008",
@@ -606,8 +607,8 @@
       "reorder_level": 60,
       "unit_label": "Sachets",
       "expiry_date": "2028-04-18",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "prescriptions": [
@@ -619,8 +620,8 @@
       "doctor_id": "doc10000-0000-4000-8000-000000000001",
       "status": "Dispensed",
       "pharmacist_notes": "Counseled patient on taking Coartem with a light meal.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "rx100000-0000-4000-8000-000000000002",
@@ -630,8 +631,8 @@
       "doctor_id": "doc10000-0000-4000-8000-000000000002",
       "status": "Pending",
       "pharmacist_notes": null,
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "prescription_items": [
@@ -647,8 +648,8 @@
       "quantity_dispensed": 1,
       "availability_status": "Dispensed",
       "instructions": "Take after meals.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "rxi10000-0000-4000-8000-000000000002",
@@ -662,8 +663,8 @@
       "quantity_dispensed": 2,
       "availability_status": "Dispensed",
       "instructions": "For fever or headache.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "rxi10000-0000-4000-8000-000000000003",
@@ -677,8 +678,8 @@
       "quantity_dispensed": 0,
       "availability_status": "Pending",
       "instructions": "Take every morning.",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "pharmacy_dispensing": [
@@ -688,8 +689,8 @@
       "dispensed_by": "u1000000-0000-4000-8000-000000000006",
       "dispensed_by_name": "Pharm. Fatima Kabir",
       "dispensed_notes": "Full 3-day antimalarial course and paracetamol dispensed.",
-      "dispensed_at": "2026-12-11T05:45:05.993Z",
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "dispensed_at": "2026-12-11T06:01:46.195Z",
+      "created_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "invoices": [
@@ -708,8 +709,8 @@
       "status": "Paid",
       "notes": "Outpatient fever visit, malaria panel, and antimalarial course settled in full.",
       "created_by": "u1000000-0000-4000-8000-000000000007",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "inv10000-0000-4000-8000-000000000002",
@@ -726,8 +727,8 @@
       "status": "Partially Paid",
       "notes": "Consultation deposit paid via Bank Transfer; balance payable after lab review.",
       "created_by": "u1000000-0000-4000-8000-000000000007",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "inv10000-0000-4000-8000-000000000003",
@@ -744,8 +745,8 @@
       "status": "Unpaid",
       "notes": "Hypertension specialist review + fasting lipid & glucose laboratory panel.",
       "created_by": "u1000000-0000-4000-8000-000000000007",
-      "created_at": "2026-12-11T05:45:05.993Z",
-      "updated_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "invoice_items": [
@@ -825,7 +826,7 @@
       "notes": "Paid in full at main reception POS terminal.",
       "received_by": "u1000000-0000-4000-8000-000000000007",
       "received_by_name": "Aisha Suleiman",
-      "paid_at": "2026-12-11T05:45:05.993Z"
+      "paid_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "pay10000-0000-4000-8000-000000000002",
@@ -838,7 +839,342 @@
       "notes": "Initial deposit confirmed.",
       "received_by": "u1000000-0000-4000-8000-000000000007",
       "received_by_name": "Aisha Suleiman",
-      "paid_at": "2026-12-11T05:45:05.993Z"
+      "paid_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "service_tariffs": [
+    {
+      "id": "trf10000-0000-4000-8000-000000000001",
+      "code": "CONS-GEN",
+      "name": "General Outpatient Consultation",
+      "category": "Consultation",
+      "unit_price": 15000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000002",
+      "code": "CONS-SPEC",
+      "name": "Consultant Specialist Review",
+      "category": "Consultation",
+      "unit_price": 25000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000003",
+      "code": "LAB-MP",
+      "name": "Malaria Parasite (MP) & PCV",
+      "category": "Laboratory",
+      "unit_price": 6500,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000004",
+      "code": "LAB-FBC",
+      "name": "Automated Full Blood Count (FBC)",
+      "category": "Laboratory",
+      "unit_price": 9000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000005",
+      "code": "LAB-LIPID",
+      "name": "Fasting Blood Glucose & Lipid Profile",
+      "category": "Laboratory",
+      "unit_price": 18000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000006",
+      "code": "LAB-URINE",
+      "name": "Urinalysis & Microscopy",
+      "category": "Laboratory",
+      "unit_price": 4500,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000007",
+      "code": "PROC-DRESS",
+      "name": "Nursing Triage, Nebulization & Wound Dressing",
+      "category": "Procedure",
+      "unit_price": 5000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000008",
+      "code": "PHARM-STD",
+      "name": "Standard Clinic Medication Pack",
+      "category": "Pharmacy",
+      "unit_price": 3500,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "trf10000-0000-4000-8000-000000000009",
+      "code": "WARD-GEN",
+      "name": "General Inpatient Bed Charge (Per Day)",
+      "category": "Ward / Bed",
+      "unit_price": 18000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "billing_charge_queue": [
+    {
+      "id": "chg10000-0000-4000-8000-000000000001",
+      "patient_id": "pat10000-0000-4000-8000-000000000003",
+      "appointment_id": "app10000-0000-4000-8000-000000000003",
+      "source_type": "Laboratory",
+      "source_reference_id": "lab10000-0000-4000-8000-000000000002",
+      "tariff_id": "trf10000-0000-4000-8000-000000000005",
+      "category": "Laboratory",
+      "description": "Lab Order LAB-2026-0402: Fasting Blood Glucose & Lipid Profile",
+      "quantity": 1,
+      "unit_price": 18000,
+      "line_total": 18000,
+      "status": "Pending",
+      "invoice_id": null,
+      "created_by": "u1000000-0000-4000-8000-000000000003",
+      "created_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "chg10000-0000-4000-8000-000000000002",
+      "patient_id": "pat10000-0000-4000-8000-000000000002",
+      "appointment_id": "app10000-0000-4000-8000-000000000002",
+      "source_type": "Consultation",
+      "source_reference_id": "app10000-0000-4000-8000-000000000002",
+      "tariff_id": "trf10000-0000-4000-8000-000000000007",
+      "category": "Procedure",
+      "description": "Nursing Triage, Nebulization & Wound Dressing",
+      "quantity": 1,
+      "unit_price": 5000,
+      "line_total": 5000,
+      "status": "Pending",
+      "invoice_id": null,
+      "created_by": "u1000000-0000-4000-8000-000000000004",
+      "created_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "wards": [
+    {
+      "id": "wrd10000-0000-4000-8000-000000000001",
+      "name": "General Male Ward",
+      "code": "GMW",
+      "ward_type": "General",
+      "daily_rate": 18000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "wrd10000-0000-4000-8000-000000000002",
+      "name": "Female & Maternity Ward",
+      "code": "FMW",
+      "ward_type": "Maternity",
+      "daily_rate": 22000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "wrd10000-0000-4000-8000-000000000003",
+      "name": "Private Executive Suite",
+      "code": "EXEC",
+      "ward_type": "Private",
+      "daily_rate": 45000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "wrd10000-0000-4000-8000-000000000004",
+      "name": "Emergency Observation Bay",
+      "code": "OBS",
+      "ward_type": "Observation",
+      "daily_rate": 12000,
+      "is_active": true,
+      "created_at": "2026-12-11T06:01:46.195Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "beds": [
+    {
+      "id": "bed10000-0000-4000-8000-000000000001",
+      "ward_id": "wrd10000-0000-4000-8000-000000000001",
+      "bed_number": "GMW-01",
+      "status": "Occupied",
+      "current_admission_id": "adm10000-0000-4000-8000-000000000001",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000002",
+      "ward_id": "wrd10000-0000-4000-8000-000000000001",
+      "bed_number": "GMW-02",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000003",
+      "ward_id": "wrd10000-0000-4000-8000-000000000001",
+      "bed_number": "GMW-03",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000004",
+      "ward_id": "wrd10000-0000-4000-8000-000000000001",
+      "bed_number": "GMW-04",
+      "status": "Maintenance",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000005",
+      "ward_id": "wrd10000-0000-4000-8000-000000000002",
+      "bed_number": "FMW-01",
+      "status": "Occupied",
+      "current_admission_id": "adm10000-0000-4000-8000-000000000002",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000006",
+      "ward_id": "wrd10000-0000-4000-8000-000000000002",
+      "bed_number": "FMW-02",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000007",
+      "ward_id": "wrd10000-0000-4000-8000-000000000002",
+      "bed_number": "FMW-03",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000008",
+      "ward_id": "wrd10000-0000-4000-8000-000000000003",
+      "bed_number": "EXEC-01",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000009",
+      "ward_id": "wrd10000-0000-4000-8000-000000000003",
+      "bed_number": "EXEC-02",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000010",
+      "ward_id": "wrd10000-0000-4000-8000-000000000004",
+      "bed_number": "OBS-01",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000011",
+      "ward_id": "wrd10000-0000-4000-8000-000000000004",
+      "bed_number": "OBS-02",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "bed10000-0000-4000-8000-000000000012",
+      "ward_id": "wrd10000-0000-4000-8000-000000000004",
+      "bed_number": "OBS-03",
+      "status": "Available",
+      "current_admission_id": null,
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "admissions": [
+    {
+      "id": "adm10000-0000-4000-8000-000000000001",
+      "admission_code": "ADM-2026-1001",
+      "patient_id": "pat10000-0000-4000-8000-000000000001",
+      "ward_id": "wrd10000-0000-4000-8000-000000000001",
+      "bed_id": "bed10000-0000-4000-8000-000000000001",
+      "admitting_doctor_id": "doc10000-0000-4000-8000-000000000001",
+      "admitting_diagnosis": "Severe Febrile Malaria — IV Hydration & Monitoring",
+      "daily_rate": 18000,
+      "status": "Admitted",
+      "admitted_at": "2026-12-09T06:01:46.271Z",
+      "discharged_at": null,
+      "discharge_summary": null,
+      "admitted_by": "u1000000-0000-4000-8000-000000000004",
+      "discharged_by": null,
+      "created_at": "2026-12-09T06:01:46.271Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "adm10000-0000-4000-8000-000000000002",
+      "admission_code": "ADM-2026-1002",
+      "patient_id": "pat10000-0000-4000-8000-000000000004",
+      "ward_id": "wrd10000-0000-4000-8000-000000000002",
+      "bed_id": "bed10000-0000-4000-8000-000000000005",
+      "admitting_doctor_id": "doc10000-0000-4000-8000-000000000002",
+      "admitting_diagnosis": "Antenatal Blood Pressure Observation (32 Weeks)",
+      "daily_rate": 22000,
+      "status": "Admitted",
+      "admitted_at": "2026-12-10T06:01:46.271Z",
+      "discharged_at": null,
+      "discharge_summary": null,
+      "admitted_by": "u1000000-0000-4000-8000-000000000004",
+      "discharged_by": null,
+      "created_at": "2026-12-10T06:01:46.271Z",
+      "updated_at": "2026-12-11T06:01:46.195Z"
+    }
+  ],
+  "ward_rounds": [
+    {
+      "id": "rnd10000-0000-4000-8000-000000000001",
+      "admission_id": "adm10000-0000-4000-8000-000000000001",
+      "recorded_by": "u1000000-0000-4000-8000-000000000004",
+      "recorded_by_name": "Nurse Zainab Lawal",
+      "note_type": "Vitals Check",
+      "clinical_note": "Morning vitals stable: Temp 36.9°C, BP 118/74 mmHg, SpO2 99%. IV drip running smoothly.",
+      "created_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "rnd10000-0000-4000-8000-000000000002",
+      "admission_id": "adm10000-0000-4000-8000-000000000001",
+      "recorded_by": "u1000000-0000-4000-8000-000000000002",
+      "recorded_by_name": "Dr. Amina Bello-Sani",
+      "note_type": "Doctor Round",
+      "clinical_note": "Afebrile for 18 hours, tolerating oral fluids well. Plan for discharge review tomorrow morning.",
+      "created_at": "2026-12-11T06:01:46.195Z"
+    },
+    {
+      "id": "rnd10000-0000-4000-8000-000000000003",
+      "admission_id": "adm10000-0000-4000-8000-000000000002",
+      "recorded_by": "u1000000-0000-4000-8000-000000000004",
+      "recorded_by_name": "Nurse Zainab Lawal",
+      "note_type": "Nursing Round",
+      "clinical_note": "Fetal heart rate 144 bpm regular, maternal BP 126/80 mmHg. Resting comfortably.",
+      "created_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "notifications": [
@@ -851,7 +1187,7 @@
       "category": "queue",
       "reference_id": "app10000-0000-4000-8000-000000000002",
       "is_read": false,
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "not10000-0000-4000-8000-000000000002",
@@ -862,7 +1198,7 @@
       "category": "laboratory",
       "reference_id": "lab10000-0000-4000-8000-000000000002",
       "is_read": false,
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "not10000-0000-4000-8000-000000000003",
@@ -873,10 +1209,54 @@
       "category": "pharmacy",
       "reference_id": "rx100000-0000-4000-8000-000000000002",
       "is_read": false,
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "activity_logs": [
+    {
+      "id": "79062437-910f-40c0-b435-842241a19853",
+      "actor_id": "u1000000-0000-4000-8000-000000000001",
+      "actor_name": "Dr. Ibrahim Dikko",
+      "actor_role": "super_admin",
+      "action": "PASSWORD_CHANGED",
+      "entity_type": "user",
+      "entity_id": "admin@medcorehms.com",
+      "details": "Staff member updated their password and revoked older sessions.",
+      "created_at": "2026-12-11T06:01:51.012Z"
+    },
+    {
+      "id": "943d3247-fd4b-47ec-b610-334aac1f6ee8",
+      "actor_id": "u1000000-0000-4000-8000-000000000001",
+      "actor_name": "Dr. Ibrahim Dikko",
+      "actor_role": "super_admin",
+      "action": "PASSWORD_CHANGED",
+      "entity_type": "user",
+      "entity_id": "admin@medcorehms.com",
+      "details": "Staff member updated their password and revoked older sessions.",
+      "created_at": "2026-12-11T06:01:50.892Z"
+    },
+    {
+      "id": "bcc7d418-be6a-4380-9ed2-4dd466bbd53c",
+      "actor_id": "u1000000-0000-4000-8000-000000000001",
+      "actor_name": "Dr. Ibrahim Dikko",
+      "actor_role": "super_admin",
+      "action": "SUPER_ADMIN_EXPORT_BACKUP",
+      "entity_type": "system_backup",
+      "entity_id": "MedCore Private Clinic",
+      "details": "Exported full sanitized clinic database backup snapshot.",
+      "created_at": "2026-12-11T06:01:50.775Z"
+    },
+    {
+      "id": "da4a1ab1-1b62-4aa7-a274-eaeea2ebc53c",
+      "actor_id": "u1000000-0000-4000-8000-000000000001",
+      "actor_name": "Dr. Ibrahim Dikko",
+      "actor_role": "super_admin",
+      "action": "SUPER_ADMIN_LOGIN",
+      "entity_type": "user",
+      "entity_id": "HMS-ADMIN-01",
+      "details": "Clinic Administrator authenticated via email.",
+      "created_at": "2026-12-11T06:01:50.730Z"
+    },
     {
       "id": "log10000-0000-4000-8000-000000000001",
       "actor_id": "u1000000-0000-4000-8000-000000000004",
@@ -886,7 +1266,7 @@
       "entity_type": "appointment",
       "entity_id": "APT-2026-1002",
       "details": "Checked in Hauwa Aliyu Danjuma and recorded triage vitals.",
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "log10000-0000-4000-8000-000000000002",
@@ -897,7 +1277,7 @@
       "entity_type": "laboratory_request",
       "entity_id": "LAB-2026-0401",
       "details": "Submitted Malaria Parasite & PCV results for Abubakar Sadiq Umar.",
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     },
     {
       "id": "log10000-0000-4000-8000-000000000003",
@@ -908,7 +1288,7 @@
       "entity_type": "prescription",
       "entity_id": "RX-2026-0801",
       "details": "Dispensed Coartem 80/480mg and Paracetamol 500mg.",
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     }
   ],
   "system_settings": {
@@ -921,7 +1301,7 @@
     "max_daily_appointments": 150,
     "allow_patient_cancellations": true,
     "appointment_slot_minutes": 30,
-    "updated_at": "2026-12-11T05:45:05.993Z"
+    "updated_at": "2026-12-11T06:01:46.195Z"
   },
   "privileged_accounts": [
     {
@@ -931,7 +1311,7 @@
       "role": "super_admin",
       "account_type": "clinic_super_admin",
       "is_immutable": true,
-      "created_at": "2026-12-11T05:45:05.993Z"
+      "created_at": "2026-12-11T06:01:46.195Z"
     }
   ]
 }

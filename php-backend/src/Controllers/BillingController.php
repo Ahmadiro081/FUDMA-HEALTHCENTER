@@ -404,4 +404,361 @@ final class BillingController
         $fetch->execute([$invoiceId]);
         Http::json(200, ['invoice' => self::hydrateInvoice($pdo, $fetch->fetch())]);
     }
+
+    public static function listTariffs(PDO $pdo): void
+    {
+        Auth::requireAuth($pdo);
+        $rows = $pdo->query('SELECT * FROM service_tariffs ORDER BY category ASC, name ASC')->fetchAll();
+        foreach ($rows as &$r) {
+            $r['unit_price'] = (float) $r['unit_price'];
+            $r['is_active'] = (bool) $r['is_active'];
+        }
+        Http::json(200, ['tariffs' => $rows]);
+    }
+
+    public static function createTariff(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['admin', 'super_admin', 'billing']);
+
+        $body = Http::jsonBody();
+        $code = strtoupper(Http::cleanString($body['code'] ?? '', 32));
+        $name = Http::cleanString($body['name'] ?? '', 180);
+        $category = Http::cleanString($body['category'] ?? 'Other', 40);
+        $unitPrice = round((float) ($body['unit_price'] ?? -1), 2);
+
+        if ($code === '' || $name === '' || $unitPrice < 0 || $unitPrice > 50000000) {
+            Http::error(400, 'Tariff code, service name, and valid unit price are required.');
+        }
+        if (!in_array($category, self::ITEM_CATEGORIES, true)) {
+            $category = 'Other';
+        }
+
+        $dup = $pdo->prepare('SELECT 1 FROM service_tariffs WHERE UPPER(code) = ? LIMIT 1');
+        $dup->execute([$code]);
+        if ($dup->fetchColumn()) {
+            Http::error(409, 'A service tariff with this code already exists.');
+        }
+
+        $id = Http::uuid();
+        $stmt = $pdo->prepare(
+            'INSERT INTO service_tariffs (id, code, name, category, unit_price, is_active) VALUES (?, ?, ?, ?, ?, 1)'
+        );
+        $stmt->execute([$id, $code, $name, $category, $unitPrice]);
+
+        Auth::logActivity($pdo, $user, 'TARIFF_CREATED', 'service_tariff', $id, "Added tariff {$code} - {$name}");
+        $fetch = $pdo->prepare('SELECT * FROM service_tariffs WHERE id = ? LIMIT 1');
+        $fetch->execute([$id]);
+        $row = $fetch->fetch();
+        $row['unit_price'] = (float) $row['unit_price'];
+        $row['is_active'] = (bool) $row['is_active'];
+        Http::json(201, ['tariff' => $row]);
+    }
+
+    public static function updateTariff(PDO $pdo, string $tariffId): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['admin', 'super_admin', 'billing']);
+
+        $stmt = $pdo->prepare('SELECT * FROM service_tariffs WHERE id = ? LIMIT 1');
+        $stmt->execute([$tariffId]);
+        $existing = $stmt->fetch();
+        if (!$existing) {
+            Http::error(404, 'Service tariff not found.');
+        }
+
+        $body = Http::jsonBody();
+        $name = Http::cleanString($body['name'] ?? $existing['name'], 180);
+        $category = Http::cleanString($body['category'] ?? $existing['category'], 40);
+        if (!in_array($category, self::ITEM_CATEGORIES, true)) {
+            $category = (string) $existing['category'];
+        }
+        $unitPrice = array_key_exists('unit_price', $body)
+            ? round((float) $body['unit_price'], 2)
+            : (float) $existing['unit_price'];
+        if ($unitPrice < 0 || $unitPrice > 50000000) {
+            Http::error(400, 'Unit price must be a valid non-negative amount.');
+        }
+        $isActive = array_key_exists('is_active', $body)
+            ? ((bool) $body['is_active'] ? 1 : 0)
+            : (int) $existing['is_active'];
+
+        $upd = $pdo->prepare('UPDATE service_tariffs SET name = ?, category = ?, unit_price = ?, is_active = ? WHERE id = ?');
+        $upd->execute([$name, $category, $unitPrice, $isActive, $tariffId]);
+
+        Auth::logActivity($pdo, $user, 'TARIFF_UPDATED', 'service_tariff', $tariffId, "Updated {$name} -> {$unitPrice}");
+        $fetch = $pdo->prepare('SELECT * FROM service_tariffs WHERE id = ? LIMIT 1');
+        $fetch->execute([$tariffId]);
+        $row = $fetch->fetch();
+        $row['unit_price'] = (float) $row['unit_price'];
+        $row['is_active'] = (bool) $row['is_active'];
+        Http::json(200, ['tariff' => $row]);
+    }
+
+    public static function listPendingCharges(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['billing', 'admin', 'super_admin']);
+
+        $statusFilter = Http::cleanString($_GET['status'] ?? 'Pending', 20);
+        if ($statusFilter === 'all') {
+            $stmt = $pdo->query(
+                'SELECT q.id, q.patient_id, q.source AS source_type, q.source_id AS source_reference_id,
+                        q.category, q.description, q.quantity, q.unit_price, q.line_total,
+                        q.status, q.invoice_id, q.created_by, q.created_at,
+                        p.full_name AS patient_name, p.hospital_number AS patient_hospital_number,
+                        p.patient_category, u.full_name AS created_by_name
+                 FROM billing_charge_queue q
+                 INNER JOIN patients p ON p.id = q.patient_id
+                 INNER JOIN users u ON u.id = q.created_by
+                 ORDER BY q.created_at DESC
+                 LIMIT 300'
+            );
+            $rows = $stmt->fetchAll();
+        } else {
+            $stmt = $pdo->prepare(
+                'SELECT q.id, q.patient_id, q.source AS source_type, q.source_id AS source_reference_id,
+                        q.category, q.description, q.quantity, q.unit_price, q.line_total,
+                        q.status, q.invoice_id, q.created_by, q.created_at,
+                        p.full_name AS patient_name, p.hospital_number AS patient_hospital_number,
+                        p.patient_category, u.full_name AS created_by_name
+                 FROM billing_charge_queue q
+                 INNER JOIN patients p ON p.id = q.patient_id
+                 INNER JOIN users u ON u.id = q.created_by
+                 WHERE q.status = ?
+                 ORDER BY q.created_at DESC
+                 LIMIT 300'
+            );
+            $stmt->execute([$statusFilter]);
+            $rows = $stmt->fetchAll();
+        }
+
+        foreach ($rows as &$r) {
+            $r['appointment_id'] = null;
+            $r['tariff_id'] = null;
+            $r['quantity'] = (int) $r['quantity'];
+            $r['unit_price'] = (float) $r['unit_price'];
+            $r['line_total'] = (float) $r['line_total'];
+        }
+        Http::json(200, ['charges' => $rows]);
+    }
+
+    public static function convertPendingCharges(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['billing', 'admin', 'super_admin']);
+
+        $body = Http::jsonBody();
+        $patientId = Http::cleanString($body['patient_id'] ?? '', 36);
+        $chargeIds = is_array($body['charge_ids'] ?? null) ? array_values(array_filter(array_map('strval', $body['charge_ids']))) : [];
+        if ($patientId === '' || count($chargeIds) === 0) {
+            Http::error(400, 'patient_id and at least one pending charge ID are required.');
+        }
+
+        $pStmt = $pdo->prepare('SELECT id, full_name FROM patients WHERE id = ? LIMIT 1');
+        $pStmt->execute([$patientId]);
+        $patient = $pStmt->fetch();
+        if (!$patient) {
+            Http::error(404, 'Patient not found.');
+        }
+
+        $billingType = ($body['billing_type'] ?? 'Self-Pay') === 'Corporate / HMO' ? 'Corporate / HMO' : 'Self-Pay';
+        $discount = max(0.0, round((float) ($body['discount_amount'] ?? 0), 2));
+        $invoiceId = Http::uuid();
+
+        $pdo->beginTransaction();
+        try {
+            $placeholders = implode(',', array_fill(0, count($chargeIds), '?'));
+            $lockStmt = $pdo->prepare(
+                "SELECT * FROM billing_charge_queue WHERE patient_id = ? AND status = 'Pending' AND id IN ({$placeholders}) FOR UPDATE"
+            );
+            $lockStmt->execute(array_merge([$patientId], $chargeIds));
+            $charges = $lockStmt->fetchAll();
+            if (count($charges) === 0) {
+                $pdo->rollBack();
+                Http::error(400, 'Selected charges are no longer pending or do not belong to this patient.');
+            }
+
+            $subtotal = 0.0;
+            foreach ($charges as $ch) {
+                $subtotal = round($subtotal + (float) $ch['line_total'], 2);
+            }
+            if ($discount > $subtotal) {
+                $pdo->rollBack();
+                Http::error(400, 'Discount cannot exceed subtotal.');
+            }
+            $totalAmount = round($subtotal - $discount, 2);
+            $invStatus = $totalAmount === 0.0 ? 'Paid' : 'Unpaid';
+            $invoiceNumber = self::nextNumber($pdo, 'invoices', 'invoice_number', 'INV');
+
+            $insInv = $pdo->prepare(
+                'INSERT INTO invoices (
+                    id, invoice_number, patient_id, appointment_id, billing_type, hmo_provider,
+                    subtotal, discount_amount, total_amount, amount_paid, balance_due, status, notes, created_by
+                 ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?)'
+            );
+            $insInv->execute([
+                $invoiceId,
+                $invoiceNumber,
+                $patientId,
+                $billingType,
+                Http::cleanString($body['hmo_provider'] ?? '', 140) ?: null,
+                $subtotal,
+                $discount,
+                $totalAmount,
+                $totalAmount,
+                $invStatus,
+                Http::cleanString($body['notes'] ?? 'Auto-billed from clinical department queue', 500),
+                $user['id'],
+            ]);
+
+            $insItem = $pdo->prepare(
+                'INSERT INTO invoice_items (id, invoice_id, category, description, quantity, unit_price, line_total)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)'
+            );
+            $updCharge = $pdo->prepare("UPDATE billing_charge_queue SET status = 'Billed', invoice_id = ? WHERE id = ?");
+
+            foreach ($charges as $ch) {
+                $insItem->execute([
+                    Http::uuid(),
+                    $invoiceId,
+                    $ch['category'],
+                    $ch['description'],
+                    (int) $ch['quantity'],
+                    (float) $ch['unit_price'],
+                    (float) $ch['line_total'],
+                ]);
+                $updCharge->execute([$invoiceId, $ch['id']]);
+            }
+
+            Auth::logActivity($pdo, $user, 'AUTO_BILL_CONVERTED', 'invoice', $invoiceNumber, 'Converted ' . count($charges) . " queued charges for {$patient['full_name']}");
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Http::error(500, 'Failed to convert pending charges into invoice.');
+        }
+
+        $fetch = $pdo->prepare(
+            'SELECT i.*, p.full_name AS patient_name, p.hospital_number AS patient_hospital_number,
+                    p.patient_category, p.member_id AS patient_member_id, u.full_name AS created_by_name
+             FROM invoices i
+             INNER JOIN patients p ON p.id = i.patient_id
+             INNER JOIN users u ON u.id = i.created_by
+             WHERE i.id = ? LIMIT 1'
+        );
+        $fetch->execute([$invoiceId]);
+        Http::json(201, ['invoice' => self::hydrateInvoice($pdo, $fetch->fetch())]);
+    }
+
+    public static function waivePendingCharge(PDO $pdo, string $chargeId): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['billing', 'admin', 'super_admin']);
+
+        $stmt = $pdo->prepare('SELECT * FROM billing_charge_queue WHERE id = ? LIMIT 1');
+        $stmt->execute([$chargeId]);
+        $charge = $stmt->fetch();
+        if (!$charge) {
+            Http::error(404, 'Pending charge not found.');
+        }
+        if ($charge['status'] !== 'Pending') {
+            Http::error(400, 'Only pending charges can be waived.');
+        }
+
+        $upd = $pdo->prepare("UPDATE billing_charge_queue SET status = 'Waived' WHERE id = ?");
+        $upd->execute([$chargeId]);
+
+        Auth::logActivity($pdo, $user, 'CHARGE_WAIVED', 'billing_charge_queue', $chargeId, "Waived {$charge['description']}");
+        Http::json(200, ['ok' => true]);
+    }
+
+    public static function shiftReport(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['billing', 'admin', 'super_admin']);
+
+        $date = Http::cleanString($_GET['date'] ?? date('Y-m-d'), 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = date('Y-m-d');
+        }
+
+        $stmt = $pdo->prepare(
+            "SELECT p.*, i.invoice_number, pt.full_name AS patient_name, pt.hospital_number AS patient_hospital_number,
+                    u.full_name AS received_by_name
+             FROM payments p
+             INNER JOIN invoices i ON i.id = p.invoice_id
+             INNER JOIN patients pt ON pt.id = p.patient_id
+             INNER JOIN users u ON u.id = p.received_by
+             WHERE i.status <> 'Voided' AND DATE(p.paid_at) = ?
+             ORDER BY p.paid_at DESC"
+        );
+        $stmt->execute([$date]);
+        $rows = $stmt->fetchAll();
+
+        $cashTotal = 0.0;
+        $posTotal = 0.0;
+        $transferTotal = 0.0;
+        $hmoTotal = 0.0;
+        $grandTotal = 0.0;
+        $cashierMap = [];
+        $receipts = [];
+
+        foreach ($rows as $r) {
+            $amt = (float) $r['amount'];
+            $cid = (string) $r['received_by'];
+            $cname = (string) ($r['received_by_name'] ?? 'Clinic Cashier');
+            if (!isset($cashierMap[$cid])) {
+                $cashierMap[$cid] = [
+                    'cashier_id'     => $cid,
+                    'cashier_name'   => $cname,
+                    'receipt_count'  => 0,
+                    'cash_total'     => 0.0,
+                    'pos_total'      => 0.0,
+                    'transfer_total' => 0.0,
+                    'hmo_total'      => 0.0,
+                    'grand_total'    => 0.0,
+                ];
+            }
+
+            if ($r['payment_method'] === 'Cash') {
+                $cashTotal = round($cashTotal + $amt, 2);
+                $cashierMap[$cid]['cash_total'] = round($cashierMap[$cid]['cash_total'] + $amt, 2);
+            } elseif ($r['payment_method'] === 'POS / Card') {
+                $posTotal = round($posTotal + $amt, 2);
+                $cashierMap[$cid]['pos_total'] = round($cashierMap[$cid]['pos_total'] + $amt, 2);
+            } elseif ($r['payment_method'] === 'Bank Transfer') {
+                $transferTotal = round($transferTotal + $amt, 2);
+                $cashierMap[$cid]['transfer_total'] = round($cashierMap[$cid]['transfer_total'] + $amt, 2);
+            } else {
+                $hmoTotal = round($hmoTotal + $amt, 2);
+                $cashierMap[$cid]['hmo_total'] = round($cashierMap[$cid]['hmo_total'] + $amt, 2);
+            }
+
+            $grandTotal = round($grandTotal + $amt, 2);
+            $cashierMap[$cid]['grand_total'] = round($cashierMap[$cid]['grand_total'] + $amt, 2);
+            $cashierMap[$cid]['receipt_count']++;
+
+            $r['amount'] = $amt;
+            $receipts[] = $r;
+        }
+
+        $cashiers = array_values($cashierMap);
+        usort($cashiers, static fn (array $a, array $b): int => $b['grand_total'] <=> $a['grand_total']);
+
+        Http::json(200, [
+            'report' => [
+                'report_date'    => $date,
+                'total_receipts' => count($receipts),
+                'cash_total'     => $cashTotal,
+                'pos_total'      => $posTotal,
+                'transfer_total' => $transferTotal,
+                'hmo_total'      => $hmoTotal,
+                'grand_total'    => $grandTotal,
+                'cashiers'       => $cashiers,
+                'receipts'       => $receipts,
+            ],
+        ]);
+    }
 }

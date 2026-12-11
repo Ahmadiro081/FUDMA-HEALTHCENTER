@@ -4,10 +4,12 @@ import {
   Banknote,
   BarChart3,
   Building2,
+  Calendar,
   CheckCircle2,
   CreditCard,
   Download,
   FilePlus2,
+  Inbox,
   Printer,
   Receipt,
   Search,
@@ -42,6 +44,9 @@ import type {
   InvoiceStatus,
   PatientRecord,
   PaymentMethod,
+  PendingBillingCharge,
+  ServiceTariff,
+  ShiftClosingReport,
 } from '../types/hospital';
 
 interface DraftInvoiceItem {
@@ -50,56 +55,6 @@ interface DraftInvoiceItem {
   quantity: number;
   unit_price: number;
 }
-
-const SERVICE_PRESETS: Array<{
-  label: string;
-  category: InvoiceItemCategory;
-  description: string;
-  unit_price: number;
-}> = [
-  {
-    label: 'General Consultation',
-    category: 'Consultation',
-    description: 'General Outpatient Consultation',
-    unit_price: 15000,
-  },
-  {
-    label: 'Specialist Review',
-    category: 'Consultation',
-    description: 'Consultant Specialist Review',
-    unit_price: 25000,
-  },
-  {
-    label: 'Malaria & PCV Panel',
-    category: 'Laboratory',
-    description: 'Malaria Parasite Microscopy & PCV',
-    unit_price: 6500,
-  },
-  {
-    label: 'Full Blood Count',
-    category: 'Laboratory',
-    description: 'Automated Full Blood Count (FBC)',
-    unit_price: 9000,
-  },
-  {
-    label: 'Glucose & Lipid Profile',
-    category: 'Laboratory',
-    description: 'Fasting Blood Glucose & Lipid Profile',
-    unit_price: 18000,
-  },
-  {
-    label: 'Nursing Triage / Dressing',
-    category: 'Procedure',
-    description: 'Nursing Triage & Wound Dressing',
-    unit_price: 5000,
-  },
-  {
-    label: 'Pharmacy Medication Pack',
-    category: 'Pharmacy',
-    description: 'Dispensed Clinic Prescription Pack',
-    unit_price: 4500,
-  },
-];
 
 const PAYMENT_METHODS: PaymentMethod[] = [
   'Cash',
@@ -154,6 +109,15 @@ export function BillingDashboard() {
   });
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [tariffs, setTariffs] = useState<ServiceTariff[]>([]);
+  const [pendingCharges, setPendingCharges] = useState<PendingBillingCharge[]>([]);
+  const [convertingPatientId, setConvertingPatientId] = useState<string | null>(null);
+  const [waivingChargeId, setWaivingChargeId] = useState<string | null>(null);
+
+  // Shift Closing Report state
+  const [shiftDate, setShiftDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [shiftReport, setShiftReport] = useState<ShiftClosingReport | null>(null);
+  const [loadingShift, setLoadingShift] = useState(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -171,7 +135,7 @@ export function BillingDashboard() {
       category: 'Consultation',
       description: 'General Outpatient Consultation',
       quantity: 1,
-      unit_price: 15000,
+      unit_price: 5000,
     },
   ]);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
@@ -194,18 +158,37 @@ export function BillingDashboard() {
   // Printable Document Modal
   const [printDoc, setPrintDoc] = useState<PrintableDocument | null>(null);
 
+  const loadShiftReport = useCallback(
+    async (dateStr: string) => {
+      setLoadingShift(true);
+      try {
+        const res = await api.billing.shiftReport(dateStr);
+        setShiftReport(res.report);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Unable to load shift closing report', 'error');
+      } finally {
+        setLoadingShift(false);
+      }
+    },
+    [showToast]
+  );
+
   const loadBillingData = useCallback(async () => {
     setLoading(true);
     try {
-      const [billRes, patRes, apptRes] = await Promise.all([
+      const [billRes, patRes, apptRes, tariffRes, queueRes] = await Promise.all([
         api.billing.listInvoices(),
         api.patients.list(),
         api.appointments.list(),
+        api.billing.listTariffs(),
+        api.billing.listPendingCharges(),
       ]);
       setInvoices(billRes.invoices);
       setSummary(billRes.summary);
       setPatients(patRes.patients);
       setAppointments(apptRes.appointments);
+      setTariffs(tariffRes.tariffs);
+      setPendingCharges(queueRes.charges);
       setSelectedPatientId((prev) => prev || patRes.patients[0]?.id || '');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to load billing workspace', 'error');
@@ -217,6 +200,10 @@ export function BillingDashboard() {
   useEffect(() => {
     void loadBillingData();
   }, [loadBillingData]);
+
+  useEffect(() => {
+    void loadShiftReport(shiftDate);
+  }, [shiftDate, loadShiftReport]);
 
   const openUnpaidCount = useMemo(
     () => invoices.filter((inv) => inv.status === 'Unpaid' || inv.status === 'Partially Paid').length,
@@ -293,16 +280,89 @@ export function BillingDashboard() {
     }
   };
 
-  const handleAddPreset = (preset: (typeof SERVICE_PRESETS)[number]) => {
+  const activeTariffs = useMemo(() => tariffs.filter((t) => t.is_active), [tariffs]);
+
+  const groupedPendingCharges = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        patient_id: string;
+        patient_name: string;
+        patient_hospital_number: string;
+        patient_category: string;
+        charges: PendingBillingCharge[];
+        total: number;
+      }
+    >();
+    for (const ch of pendingCharges) {
+      if (ch.status !== 'Pending') continue;
+      const existing = map.get(ch.patient_id);
+      if (existing) {
+        existing.charges.push(ch);
+        existing.total += ch.line_total;
+      } else {
+        map.set(ch.patient_id, {
+          patient_id: ch.patient_id,
+          patient_name: ch.patient_name || 'Clinic Patient',
+          patient_hospital_number: ch.patient_hospital_number || '',
+          patient_category: ch.patient_category || 'Outpatient',
+          charges: [ch],
+          total: ch.line_total,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [pendingCharges]);
+
+  const handleAddTariffPreset = (tariff: ServiceTariff) => {
     setDraftItems((prev) => [
       ...prev,
       {
-        category: preset.category,
-        description: preset.description,
+        category: tariff.category,
+        description: tariff.name,
         quantity: 1,
-        unit_price: preset.unit_price,
+        unit_price: tariff.unit_price,
       },
     ]);
+  };
+
+  const handleConvertPatientCharges = async (
+    patientId: string,
+    patientCategory: string,
+    chargeIds: string[]
+  ) => {
+    setConvertingPatientId(patientId);
+    try {
+      const res = await api.billing.convertPendingCharges({
+        patient_id: patientId,
+        charge_ids: chargeIds,
+        billing_type: patientCategory === 'Corporate / HMO' ? 'Corporate / HMO' : 'Self-Pay',
+      });
+      showToast(
+        `Invoice ${res.invoice.invoice_number} created from auto-bills`,
+        'success',
+        `Total payable: ${formatNaira(res.invoice.total_amount)}`
+      );
+      await loadBillingData();
+      setActiveTab('invoices');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to convert pending charges', 'error');
+    } finally {
+      setConvertingPatientId(null);
+    }
+  };
+
+  const handleWaiveCharge = async (chargeId: string) => {
+    setWaivingChargeId(chargeId);
+    try {
+      await api.billing.waivePendingCharge(chargeId);
+      showToast('Pending charge waived.', 'info');
+      await loadBillingData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to waive charge', 'error');
+    } finally {
+      setWaivingChargeId(null);
+    }
   };
 
   const handleAddCustomRow = () => {
@@ -475,16 +535,23 @@ export function BillingDashboard() {
       icon: <Receipt className="w-4 h-4" />,
       badgeCount: openUnpaidCount,
     },
+    {
+      id: 'pending',
+      label: 'Pending Auto-Bills',
+      icon: <Inbox className="w-4 h-4" />,
+      badgeCount: pendingCharges.length,
+    },
     { id: 'create', label: 'New Invoice', icon: <FilePlus2 className="w-4 h-4" /> },
     { id: 'receipts', label: 'Payment Receipts', icon: <Banknote className="w-4 h-4" /> },
-    { id: 'reports', label: 'Revenue Reports', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'reports', label: 'Revenue & Shift Close', icon: <BarChart3 className="w-4 h-4" /> },
   ];
 
   const breadcrumbMap: Record<string, string> = {
     invoices: 'Invoices & Cashier Desk',
+    pending: 'Pending Department Auto-Bills',
     create: 'Create Patient Invoice',
     receipts: 'Official Payment Receipts Log',
-    reports: 'Clinic Revenue & Payment Reports',
+    reports: 'Revenue Reports & End-of-Day Shift Closing',
   };
 
   return (
@@ -685,6 +752,137 @@ export function BillingDashboard() {
             </div>
           )}
 
+          {/* TAB 1B: PENDING DEPARTMENT AUTO-BILLS */}
+          {activeTab === 'pending' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-sm font-extrabold text-[#050038]">
+                    Automated Department Charge Queue
+                  </h2>
+                  <p className="text-xs text-[#050038]/60 mt-0.5">
+                    Charges automatically queued when Doctors order Lab tests, Pharmacy dispenses
+                    medications, or Wards discharge inpatients. Convert into a single patient
+                    invoice in one click.
+                  </p>
+                </div>
+                <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-[#FFF5C2] text-[#050038]">
+                  {pendingCharges.length} pending item{pendingCharges.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {groupedPendingCharges.length === 0 ? (
+                <EmptyState
+                  icon={<Inbox className="w-5 h-5" />}
+                  title="No pending auto-bills"
+                  description="All laboratory, pharmacy, and inpatient ward charges have been converted to invoices."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {groupedPendingCharges.map((group) => (
+                    <div
+                      key={group.patient_id}
+                      className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-hidden"
+                    >
+                      <div className="px-5 py-4 border-b border-[#050038]/10 bg-[#FAFAFC] flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-display text-sm font-extrabold text-[#050038]">
+                              {group.patient_name}
+                            </h3>
+                            <span className="font-mono text-[11px] font-semibold text-[#050038]/60">
+                              {group.patient_hospital_number}
+                            </span>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#E8F1FF] text-[#4262FF]">
+                              {group.patient_category}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#050038]/60 mt-0.5">
+                            {group.charges.length} unbilled clinical charge
+                            {group.charges.length === 1 ? '' : 's'} totaling{' '}
+                            <span className="font-mono font-bold text-[#050038]">
+                              {formatNaira(group.total)}
+                            </span>
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={convertingPatientId === group.patient_id}
+                          onClick={() =>
+                            void handleConvertPatientCharges(
+                              group.patient_id,
+                              group.patient_category,
+                              group.charges.map((c) => c.id)
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#4262FF] px-4 py-2 text-xs font-bold text-white hover:bg-[#2D4BE0] disabled:opacity-50 transition-colors"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          <span>
+                            {convertingPatientId === group.patient_id
+                              ? 'Converting...'
+                              : `Convert All (${formatNairaCompact(group.total)}) to Invoice`}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-[#050038]/10 text-[11px] font-mono uppercase text-[#050038]/55">
+                              <th className="py-2.5 px-4">Source Dept</th>
+                              <th className="py-2.5 px-4">Charge Description</th>
+                              <th className="py-2.5 px-4 text-right">Qty</th>
+                              <th className="py-2.5 px-4 text-right">Unit Price</th>
+                              <th className="py-2.5 px-4 text-right">Line Total</th>
+                              <th className="py-2.5 px-4 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#050038]/10 text-xs">
+                            {group.charges.map((ch) => (
+                              <tr key={ch.id} className="hover:bg-[#FAFAFC]/70">
+                                <td className="py-3 px-4">
+                                  <span className="font-semibold text-[#4262FF] bg-[#E8F1FF] px-2 py-0.5 rounded">
+                                    {ch.source_type}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4">
+                                  <p className="font-semibold text-[#050038]">{ch.description}</p>
+                                  <p className="text-[11px] text-[#050038]/50">
+                                    Queued {new Date(ch.created_at).toLocaleString()} by{' '}
+                                    {ch.created_by_name || 'Clinic Staff'}
+                                  </p>
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono">{ch.quantity}</td>
+                                <td className="py-3 px-4 text-right font-mono">
+                                  {formatNaira(ch.unit_price)}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono font-bold text-[#050038]">
+                                  {formatNaira(ch.line_total)}
+                                </td>
+                                <td className="py-3 px-4 text-right">
+                                  <button
+                                    type="button"
+                                    disabled={waivingChargeId === ch.id}
+                                    onClick={() => void handleWaiveCharge(ch.id)}
+                                    className="px-2.5 py-1 rounded-lg border border-[#050038]/15 text-[11px] font-semibold text-[#050038]/70 hover:border-red-300 hover:text-red-700 disabled:opacity-50"
+                                  >
+                                    {waivingChargeId === ch.id ? '...' : 'Waive'}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* TAB 2: CREATE NEW INVOICE */}
           {activeTab === 'create' && (
             <form onSubmit={handleCreateInvoice} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -784,25 +982,28 @@ export function BillingDashboard() {
                   </div>
                 </div>
 
-                {/* Quick Service Presets */}
+                {/* Quick Service Presets from Live Clinic Price Catalog */}
                 <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-[#050038]">
-                      Quick Clinic Tariff Presets
+                      Live Clinic Price Catalog ({activeTariffs.length} active tariffs)
                     </h3>
-                    <span className="text-xs text-slate-500">Click to add to bill</span>
+                    <span className="text-xs text-slate-500">Click any service to add to bill</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {SERVICE_PRESETS.map((preset) => (
+                    {activeTariffs.map((tariff) => (
                       <button
-                        key={preset.label}
+                        key={tariff.id}
                         type="button"
-                        onClick={() => handleAddPreset(preset)}
+                        onClick={() => handleAddTariffPreset(tariff)}
                         className="rounded-xl border border-[#050038]/12 bg-[#FAFAFC] px-3 py-2 text-left text-xs hover:border-[#4262FF] hover:bg-[#E8F1FF]/50 transition-colors"
                       >
-                        <span className="font-semibold text-[#050038] block">{preset.label}</span>
-                        <span className="font-mono text-[11px] text-[#4262FF] font-semibold">
-                          {formatNairaCompact(preset.unit_price)}
+                        <span className="font-mono text-[10px] font-bold text-[#050038]/45 block">
+                          {tariff.code} · {tariff.category}
+                        </span>
+                        <span className="font-semibold text-[#050038] block">{tariff.name}</span>
+                        <span className="font-mono text-[11px] text-[#4262FF] font-bold">
+                          {formatNairaCompact(tariff.unit_price)}
                         </span>
                       </button>
                     ))}
@@ -1086,9 +1287,141 @@ export function BillingDashboard() {
             </div>
           )}
 
-          {/* TAB 4: REVENUE REPORTS */}
+          {/* TAB 4: REVENUE REPORTS & SHIFT CLOSING */}
           {activeTab === 'reports' && (
             <div className="space-y-6">
+              {/* End-of-Day Shift Closing & Cashier Reconciliation */}
+              <div className="rounded-2xl border-[1.5px] border-[#4262FF]/30 bg-white shadow-[0_8px_24px_rgba(66,98,255,0.06)] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#050038]/10 pb-4">
+                  <div>
+                    <h2 className="font-display text-base font-extrabold text-[#050038]">
+                      End-of-Day Shift Closing &amp; Cashier Reconciliation
+                    </h2>
+                    <p className="text-xs text-[#050038]/60 mt-0.5">
+                      Verify daily Cash, POS, Bank Transfer, and HMO collections per cashier and
+                      print a signed A4 handover sheet.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label className="inline-flex items-center gap-2 rounded-xl border border-[#050038]/15 bg-[#FAFAFC] px-3 py-2 text-xs font-semibold text-[#050038]">
+                      <Calendar className="w-3.5 h-3.5 text-[#4262FF]" />
+                      <input
+                        type="date"
+                        value={shiftDate}
+                        onChange={(e) => setShiftDate(e.target.value)}
+                        className="bg-transparent font-mono text-xs font-bold focus:outline-none"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!shiftReport || loadingShift}
+                      onClick={() =>
+                        shiftReport && setPrintDoc({ type: 'shift_report', report: shiftReport })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#4262FF] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#2D4BE0] disabled:opacity-50 transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Shift Closing Report</span>
+                    </button>
+                  </div>
+                </div>
+
+                {loadingShift || !shiftReport ? (
+                  <p className="text-xs text-[#050038]/55 py-6 text-center">
+                    Calculating shift totals for {shiftDate}...
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      <div className="rounded-xl border border-[#050038]/10 bg-[#FAFAFC] p-3">
+                        <p className="text-[11px] font-semibold text-[#050038]/60">Cash Drawer</p>
+                        <p className="font-mono text-sm font-extrabold text-[#050038] mt-1">
+                          {formatNaira(shiftReport.cash_total)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#050038]/10 bg-[#FAFAFC] p-3">
+                        <p className="text-[11px] font-semibold text-[#050038]/60">POS / Card</p>
+                        <p className="font-mono text-sm font-extrabold text-[#050038] mt-1">
+                          {formatNaira(shiftReport.pos_total)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#050038]/10 bg-[#FAFAFC] p-3">
+                        <p className="text-[11px] font-semibold text-[#050038]/60">Bank Transfer</p>
+                        <p className="font-mono text-sm font-extrabold text-[#050038] mt-1">
+                          {formatNaira(shiftReport.transfer_total)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#050038]/10 bg-[#FAFAFC] p-3">
+                        <p className="text-[11px] font-semibold text-[#050038]/60">HMO Claims</p>
+                        <p className="font-mono text-sm font-extrabold text-[#050038] mt-1">
+                          {formatNaira(shiftReport.hmo_total)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#059669]/30 bg-[#E6FAF2]/70 p-3">
+                        <p className="text-[11px] font-bold text-[#047857]">Shift Total</p>
+                        <p className="font-mono text-sm font-extrabold text-[#047857] mt-1">
+                          {formatNaira(shiftReport.grand_total)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-xl border border-[#050038]/10">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#FAFAFC] border-b border-[#050038]/10 font-mono text-[11px] uppercase text-[#050038]/55">
+                            <th className="py-2.5 px-3.5">Cashier</th>
+                            <th className="py-2.5 px-3.5 text-right">Receipts</th>
+                            <th className="py-2.5 px-3.5 text-right">Cash</th>
+                            <th className="py-2.5 px-3.5 text-right">POS / Card</th>
+                            <th className="py-2.5 px-3.5 text-right">Transfer</th>
+                            <th className="py-2.5 px-3.5 text-right">HMO</th>
+                            <th className="py-2.5 px-3.5 text-right">Total Collected</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#050038]/10">
+                          {shiftReport.cashiers.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={7}
+                                className="py-6 text-center text-[#050038]/55"
+                              >
+                                No payments were recorded on {shiftReport.report_date}.
+                              </td>
+                            </tr>
+                          ) : (
+                            shiftReport.cashiers.map((c) => (
+                              <tr key={c.cashier_id}>
+                                <td className="py-2.5 px-3.5 font-bold text-[#050038]">
+                                  {c.cashier_name}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono">
+                                  {c.receipt_count}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono">
+                                  {formatNaira(c.cash_total)}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono">
+                                  {formatNaira(c.pos_total)}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono">
+                                  {formatNaira(c.transfer_total)}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono">
+                                  {formatNaira(c.hmo_total)}
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#050038]">
+                                  {formatNaira(c.grand_total)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white p-5">
                 <div>
                   <h2 className="text-sm font-bold text-[#050038]">

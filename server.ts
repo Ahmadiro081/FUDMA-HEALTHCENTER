@@ -26,8 +26,14 @@ import type {
   PatientCategory,
   PaymentMethod,
   PaymentRecord,
+  PendingBillingCharge,
   PrescriptionStatus,
+  ServiceTariff,
+  ShiftClosingReport,
   UserRole,
+  WardAdmission,
+  WardRoundNote,
+  WardRoundNoteType,
 } from './src/types/hospital.ts';
 
 dotenv.config();
@@ -56,6 +62,7 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 interface TokenPayload {
   sub: string;
   role: UserRole;
+  ver: number;
   iat: number;
   exp: number;
 }
@@ -65,6 +72,7 @@ function signToken(user: StoredUser): string {
   const payload: TokenPayload = {
     sub: user.id,
     role: user.role,
+    ver: user.token_version ?? 1,
     iat: now,
     exp: now + SESSION_TTL_MS,
   };
@@ -123,8 +131,8 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
     res.status(403).json({ error: 'Account is inactive or unavailable.' });
     return;
   }
-  if (user.role !== payload.role) {
-    res.status(401).json({ error: 'Session role changed. Please sign in again.' });
+  if (user.role !== payload.role || (user.token_version ?? 1) !== (payload.ver ?? 1)) {
+    res.status(401).json({ error: 'Session expired after security update. Please sign in again.' });
     return;
   }
   req.currentUser = user;
@@ -558,6 +566,44 @@ async function startServer(): Promise<void> {
 
   app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res: Response) => {
     res.json({ user: buildAuthUser(req.currentUser!) });
+  });
+
+  app.post('/api/auth/change-password', requireAuth, (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const current = db.users.find((u) => u.id === req.currentUser!.id);
+    if (!current) {
+      res.status(404).json({ error: 'Account not found.' });
+      return;
+    }
+    const { current_password, new_password } = req.body ?? {};
+    if (!current_password || !new_password) {
+      res.status(400).json({ error: 'Current password and new password are required.' });
+      return;
+    }
+    if (!verifyPassword(String(current_password), current.password_hash)) {
+      res.status(400).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+    const nextPass = String(new_password);
+    if (nextPass.length < 10) {
+      res.status(400).json({ error: 'New password must be at least 10 characters long.' });
+      return;
+    }
+    current.password_hash = hashPassword(nextPass);
+    current.token_version = (current.token_version ?? 1) + 1;
+    current.updated_at = new Date().toISOString();
+
+    addActivityLog(db, {
+      actor_id: current.id,
+      actor_name: current.full_name,
+      actor_role: current.role,
+      action: 'PASSWORD_CHANGED',
+      entity_type: 'user',
+      entity_id: current.email,
+      details: 'Staff member updated their password and revoked older sessions.',
+    });
+    saveDb(db);
+    res.json({ ok: true, token: signToken(current) });
   });
 
   // =========================================================================
@@ -1325,12 +1371,51 @@ async function startServer(): Promise<void> {
     con.status = 'Awaiting Lab';
     con.updated_at = now;
 
+    // Auto-billing handoff: match lab tariff by name or fallback to standard lab fee
+    const activeLabTariffs = db.service_tariffs.filter((t) => t.is_active && t.category === 'Laboratory');
+    const lowerTest = labReq.test_name.toLowerCase();
+    const matchedLabTariff =
+      activeLabTariffs.find(
+        (t) =>
+          lowerTest.includes(t.name.toLowerCase()) ||
+          t.name.toLowerCase().includes(lowerTest) ||
+          (lowerTest.includes('malaria') && t.code === 'LAB-MP') ||
+          (lowerTest.includes('blood count') && t.code === 'LAB-FBC') ||
+          (lowerTest.includes('lipid') && t.code === 'LAB-LIPID') ||
+          (lowerTest.includes('urine') && t.code === 'LAB-URINE')
+      ) || activeLabTariffs[0];
+    const labUnitPrice = matchedLabTariff ? matchedLabTariff.unit_price : 6500;
+    db.billing_charge_queue.unshift({
+      id: crypto.randomUUID(),
+      patient_id: con.patient_id,
+      appointment_id: con.appointment_id,
+      source_type: 'Laboratory',
+      source_reference_id: labReq.id,
+      tariff_id: matchedLabTariff?.id || null,
+      category: 'Laboratory',
+      description: `Lab Order ${code}: ${labReq.test_name}`,
+      quantity: 1,
+      unit_price: labUnitPrice,
+      line_total: labUnitPrice,
+      status: 'Pending',
+      invoice_id: null,
+      created_by: user.id,
+      created_at: now,
+    });
+
     const pat = db.patients.find((p) => p.id === con.patient_id);
     addNotification(db, {
       recipient_role: 'lab',
       title: 'New Laboratory Investigation Request',
       message: `${labReq.test_name} (${labReq.urgency}) ordered for ${pat?.full_name || 'Patient'} (${code}).`,
       category: 'laboratory',
+      reference_id: labReq.id,
+    });
+    addNotification(db, {
+      recipient_role: 'billing',
+      title: 'Auto-Bill Queued (Laboratory)',
+      message: `${labReq.test_name} for ${pat?.full_name || 'Patient'} queued for invoicing.`,
+      category: 'billing',
       reference_id: labReq.id,
     });
     addActivityLog(db, {
@@ -1836,6 +1921,40 @@ async function startServer(): Promise<void> {
         dispensed_at: now,
         created_at: now,
       });
+
+      // Auto-billing handoff: queue dispensed prescription items for Billing & Cashier
+      const pharmTariff = db.service_tariffs.find((t) => t.is_active && t.category === 'Pharmacy');
+      const unitRate = pharmTariff ? pharmTariff.unit_price : 3500;
+      const conForRx = db.consultations.find((c) => c.id === rx.consultation_id);
+      for (const plan of plannedUpdates) {
+        if (plan.delta > 0) {
+          const lineTotal = Math.round(plan.delta * unitRate * 100) / 100;
+          db.billing_charge_queue.unshift({
+            id: crypto.randomUUID(),
+            patient_id: rx.patient_id,
+            appointment_id: conForRx?.appointment_id || null,
+            source_type: 'Pharmacy',
+            source_reference_id: rx.id,
+            tariff_id: pharmTariff?.id || null,
+            category: 'Pharmacy',
+            description: `Dispensed (${rx.prescription_code}): ${plan.item.medication_name}`,
+            quantity: plan.delta,
+            unit_price: unitRate,
+            line_total: lineTotal,
+            status: 'Pending',
+            invoice_id: null,
+            created_by: user.id,
+            created_at: now,
+          });
+        }
+      }
+      addNotification(db, {
+        recipient_role: 'billing',
+        title: 'Auto-Bill Queued (Pharmacy)',
+        message: `Dispensed prescription ${rx.prescription_code} (${totalNewlyDispensed} unit(s)) queued for invoicing.`,
+        category: 'billing',
+        reference_id: rx.id,
+      });
     }
 
     addActivityLog(db, {
@@ -2112,6 +2231,590 @@ async function startServer(): Promise<void> {
   });
 
   // =========================================================================
+  // SERVICE TARIFFS (CLINIC PRICE CATALOG), AUTO-BILLING QUEUE & SHIFT REPORT
+  // =========================================================================
+
+  app.get('/api/billing/tariffs', requireAuth, (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const isAdminOrBilling = ['billing', 'admin', 'super_admin'].includes(req.currentUser!.role);
+    const list = isAdminOrBilling
+      ? db.service_tariffs
+      : db.service_tariffs.filter((t) => t.is_active);
+    res.json({ tariffs: list });
+  });
+
+  app.post('/api/billing/tariffs', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const { code, name, category, unit_price } = req.body ?? {};
+    const cleanCode = String(code || '').trim().toUpperCase().slice(0, 32);
+    const cleanName = String(name || '').trim().slice(0, 160);
+    const price = Math.round(Number(unit_price) * 100) / 100;
+    if (!cleanCode || !cleanName || !Number.isFinite(price) || price < 0 || price > 50_000_000) {
+      res.status(400).json({ error: 'Valid tariff code, service name, and non-negative unit price are required.' });
+      return;
+    }
+    if (db.service_tariffs.some((t) => t.code === cleanCode)) {
+      res.status(409).json({ error: `Tariff code ${cleanCode} already exists.` });
+      return;
+    }
+    const cat: InvoiceItemCategory = ALLOWED_INVOICE_CATEGORIES.has(category) ? category : 'Other';
+    const now = new Date().toISOString();
+    const tariff: ServiceTariff = {
+      id: crypto.randomUUID(),
+      code: cleanCode,
+      name: cleanName,
+      category: cat,
+      unit_price: price,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    db.service_tariffs.push(tariff);
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'TARIFF_CREATED',
+      entity_type: 'service_tariff',
+      entity_id: cleanCode,
+      details: `Added tariff ${cleanName} (${cat}) at ₦${price}.`,
+    });
+    saveDb(db);
+    res.status(201).json({ tariff });
+  });
+
+  app.patch('/api/billing/tariffs/:id', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const tariff = db.service_tariffs.find((t) => t.id === req.params.id);
+    if (!tariff) {
+      res.status(404).json({ error: 'Service tariff not found.' });
+      return;
+    }
+    const { name, category, unit_price, is_active } = req.body ?? {};
+    if (name !== undefined && String(name).trim()) {
+      tariff.name = String(name).trim().slice(0, 160);
+    }
+    if (category !== undefined && ALLOWED_INVOICE_CATEGORIES.has(category)) {
+      tariff.category = category;
+    }
+    if (unit_price !== undefined) {
+      const price = Math.round(Number(unit_price) * 100) / 100;
+      if (!Number.isFinite(price) || price < 0 || price > 50_000_000) {
+        res.status(400).json({ error: 'Unit price must be a valid non-negative amount.' });
+        return;
+      }
+      tariff.unit_price = price;
+    }
+    if (typeof is_active === 'boolean') {
+      tariff.is_active = is_active;
+    }
+    tariff.updated_at = new Date().toISOString();
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'TARIFF_UPDATED',
+      entity_type: 'service_tariff',
+      entity_id: tariff.code,
+      details: `Updated tariff ${tariff.name} (₦${tariff.unit_price}, active: ${tariff.is_active}).`,
+    });
+    saveDb(db);
+    res.json({ tariff });
+  });
+
+  app.get('/api/billing/pending-charges', requireAuth, requireRole('billing', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const enriched: PendingBillingCharge[] = db.billing_charge_queue
+      .map((chg) => {
+        const pat = db.patients.find((p) => p.id === chg.patient_id);
+        const creator = chg.created_by ? db.users.find((u) => u.id === chg.created_by) : null;
+        return {
+          ...chg,
+          patient_name: pat?.full_name || 'Unknown Patient',
+          patient_hospital_number: pat?.hospital_number || '',
+          patient_category: pat?.patient_category || 'Outpatient',
+          created_by_name: creator?.full_name || 'Clinical Staff',
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    res.json({ charges: enriched });
+  });
+
+  app.post('/api/billing/pending-charges/convert', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const { patient_id, charge_ids, billing_type, hmo_provider, discount_amount, notes } = req.body ?? {};
+    const pat = db.patients.find((p) => p.id === patient_id);
+    if (!pat) {
+      res.status(404).json({ error: 'Selected patient was not found.' });
+      return;
+    }
+    if (!Array.isArray(charge_ids) || charge_ids.length === 0) {
+      res.status(400).json({ error: 'Select at least one pending charge to convert.' });
+      return;
+    }
+
+    const idSet = new Set(charge_ids.map(String));
+    const selectedCharges = db.billing_charge_queue.filter(
+      (c) => idSet.has(c.id) && c.patient_id === pat.id && c.status === 'Pending'
+    );
+    if (selectedCharges.length === 0) {
+      res.status(400).json({ error: 'No eligible pending charges were found for this patient.' });
+      return;
+    }
+
+    const invId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    let subtotal = 0;
+    const invItems: InvoiceItem[] = selectedCharges.map((chg) => {
+      const lineTotal = Math.round(chg.quantity * chg.unit_price * 100) / 100;
+      subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+      return {
+        id: crypto.randomUUID(),
+        invoice_id: invId,
+        category: chg.category,
+        description: chg.description,
+        quantity: chg.quantity,
+        unit_price: chg.unit_price,
+        line_total: lineTotal,
+      };
+    });
+
+    const discount = Math.max(0, Math.round((Number(discount_amount) || 0) * 100) / 100);
+    if (discount > subtotal) {
+      res.status(400).json({ error: 'Discount cannot exceed the total charge amount.' });
+      return;
+    }
+
+    const totalAmount = Math.round((subtotal - discount) * 100) / 100;
+    const invoiceNumber = nextCode('INV', db.invoices.map((i) => i.invoice_number));
+
+    const newInvoice = {
+      id: invId,
+      invoice_number: invoiceNumber,
+      patient_id: pat.id,
+      appointment_id: selectedCharges.find((c) => c.appointment_id)?.appointment_id || null,
+      billing_type: billing_type === 'Corporate / HMO' ? ('Corporate / HMO' as const) : ('Self-Pay' as const),
+      hmo_provider: hmo_provider ? String(hmo_provider).trim().slice(0, 140) : null,
+      subtotal,
+      discount_amount: discount,
+      total_amount: totalAmount,
+      amount_paid: 0,
+      balance_due: totalAmount,
+      status: totalAmount === 0 ? ('Paid' as const) : ('Unpaid' as const),
+      notes: notes ? String(notes).trim().slice(0, 500) : 'Converted from automated clinical charge queue.',
+      created_by: user.id,
+      created_at: now,
+      updated_at: now,
+    };
+
+    db.invoices.unshift(newInvoice);
+    db.invoice_items.push(...invItems);
+    for (const chg of selectedCharges) {
+      chg.status = 'Billed';
+      chg.invoice_id = invId;
+    }
+
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'AUTO_BILL_CONVERTED',
+      entity_type: 'invoice',
+      entity_id: invoiceNumber,
+      details: `Converted ${selectedCharges.length} pending clinical charge(s) into ${invoiceNumber} (₦${totalAmount}).`,
+    });
+    saveDb(db);
+    res.status(201).json({ invoice: buildInvoiceRecord(db, newInvoice) });
+  });
+
+  app.patch('/api/billing/pending-charges/:id/waive', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const chg = db.billing_charge_queue.find((c) => c.id === req.params.id);
+    if (!chg) {
+      res.status(404).json({ error: 'Pending charge not found.' });
+      return;
+    }
+    if (chg.status !== 'Pending') {
+      res.status(400).json({ error: 'Only pending charges can be waived.' });
+      return;
+    }
+    chg.status = 'Waived';
+    const reason = String(req.body?.reason || '').trim();
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'PENDING_CHARGE_WAIVED',
+      entity_type: 'billing_charge',
+      entity_id: chg.id,
+      details: `Waived pending charge "${chg.description}" (₦${chg.line_total})${reason ? `: ${reason}` : ''}.`,
+    });
+    saveDb(db);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/billing/shift-report', requireAuth, requireRole('billing', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const rawDate = String(req.query.date || '').trim();
+    const reportDate = VALID_DATE_REGEX.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
+
+    const validInvoiceIds = new Set(db.invoices.filter((i) => i.status !== 'Voided').map((i) => i.id));
+    const matchingPayments = db.payments
+      .filter((p) => validInvoiceIds.has(p.invoice_id) && p.paid_at.slice(0, 10) === reportDate)
+      .map((p) => {
+        const inv = db.invoices.find((i) => i.id === p.invoice_id);
+        const pat = db.patients.find((pt) => pt.id === p.patient_id);
+        return {
+          ...p,
+          invoice_number: inv?.invoice_number || '',
+          patient_name: pat?.full_name || 'Clinic Patient',
+          patient_hospital_number: pat?.hospital_number || '',
+        };
+      })
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+
+    const cashierMap = new Map<
+      string,
+      {
+        cashier_id: string;
+        cashier_name: string;
+        receipt_count: number;
+        cash_total: number;
+        pos_total: number;
+        transfer_total: number;
+        hmo_total: number;
+        grand_total: number;
+      }
+    >();
+
+    let cashTotal = 0;
+    let posTotal = 0;
+    let transferTotal = 0;
+    let hmoTotal = 0;
+
+    for (const p of matchingPayments) {
+      const cid = p.received_by || 'unknown';
+      const cname = p.received_by_name || 'Billing Officer';
+      const row = cashierMap.get(cid) || {
+        cashier_id: cid,
+        cashier_name: cname,
+        receipt_count: 0,
+        cash_total: 0,
+        pos_total: 0,
+        transfer_total: 0,
+        hmo_total: 0,
+        grand_total: 0,
+      };
+      row.receipt_count += 1;
+      row.grand_total = Math.round((row.grand_total + p.amount) * 100) / 100;
+      if (p.payment_method === 'Cash') {
+        row.cash_total += p.amount;
+        cashTotal += p.amount;
+      } else if (p.payment_method === 'POS / Card') {
+        row.pos_total += p.amount;
+        posTotal += p.amount;
+      } else if (p.payment_method === 'Bank Transfer') {
+        row.transfer_total += p.amount;
+        transferTotal += p.amount;
+      } else {
+        row.hmo_total += p.amount;
+        hmoTotal += p.amount;
+      }
+      cashierMap.set(cid, row);
+    }
+
+    const report: ShiftClosingReport = {
+      report_date: reportDate,
+      total_receipts: matchingPayments.length,
+      cash_total: Math.round(cashTotal * 100) / 100,
+      pos_total: Math.round(posTotal * 100) / 100,
+      transfer_total: Math.round(transferTotal * 100) / 100,
+      hmo_total: Math.round(hmoTotal * 100) / 100,
+      grand_total: Math.round((cashTotal + posTotal + transferTotal + hmoTotal) * 100) / 100,
+      cashiers: Array.from(cashierMap.values()).sort((a, b) => b.grand_total - a.grand_total),
+      receipts: matchingPayments,
+    };
+
+    res.json({ report });
+  });
+
+  // =========================================================================
+  // INPATIENT WARDS, BED BOARD & ADMISSIONS
+  // =========================================================================
+
+  function computeStayDays(admittedAt: string, endIso?: string | null): number {
+    const startMs = new Date(admittedAt).getTime();
+    const endMs = endIso ? new Date(endIso).getTime() : Date.now();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 1;
+    return Math.max(1, Math.ceil((endMs - startMs) / (1000 * 60 * 60 * 24)));
+  }
+
+  function enrichAdmission(db: ReturnType<typeof loadDb>, adm: ReturnType<typeof loadDb>['admissions'][number]): WardAdmission {
+    const pat = db.patients.find((p) => p.id === adm.patient_id);
+    const ward = db.wards.find((w) => w.id === adm.ward_id);
+    const bed = db.beds.find((b) => b.id === adm.bed_id);
+    const doc = adm.admitting_doctor_id ? db.doctors.find((d) => d.id === adm.admitting_doctor_id) : null;
+    const docUser = doc ? db.users.find((u) => u.id === doc.profile_id) : null;
+    const admittedBy = db.users.find((u) => u.id === adm.admitted_by);
+    const days = computeStayDays(adm.admitted_at, adm.discharged_at);
+    const rounds = db.ward_rounds
+      .filter((r) => r.admission_id === adm.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    return {
+      ...adm,
+      patient_name: pat?.full_name || 'Unknown Patient',
+      patient_hospital_number: pat?.hospital_number || '',
+      patient_category: pat?.patient_category || 'Inpatient',
+      ward_name: ward?.name || 'Clinic Ward',
+      bed_number: bed?.bed_number || '',
+      admitting_doctor_name: docUser?.full_name || null,
+      admitted_by_name: admittedBy?.full_name || 'Clinic Staff',
+      days_admitted: days,
+      estimated_bed_charge: Math.round(days * adm.daily_rate * 100) / 100,
+      rounds,
+    };
+  }
+
+  app.get('/api/wards', requireAuth, requireRole('nurse', 'doctor', 'billing', 'admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const enrichedAdmissions = db.admissions
+      .map((a) => enrichAdmission(db, a))
+      .sort((a, b) => b.admitted_at.localeCompare(a.admitted_at));
+    const admissionById = new Map(enrichedAdmissions.map((a) => [a.id, a]));
+
+    const wards = db.wards.map((ward) => ({
+      ...ward,
+      beds: db.beds
+        .filter((b) => b.ward_id === ward.id)
+        .map((b) => ({
+          ...b,
+          current_admission: b.current_admission_id ? admissionById.get(b.current_admission_id) || null : null,
+        })),
+    }));
+
+    const stats = {
+      total_beds: db.beds.length,
+      occupied_beds: db.beds.filter((b) => b.status === 'Occupied').length,
+      available_beds: db.beds.filter((b) => b.status === 'Available').length,
+      maintenance_beds: db.beds.filter((b) => b.status === 'Maintenance').length,
+      active_admissions: db.admissions.filter((a) => a.status === 'Admitted').length,
+    };
+
+    res.json({ wards, admissions: enrichedAdmissions, stats });
+  });
+
+  app.post('/api/wards/admissions', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const { patient_id, bed_id, admitting_doctor_id, admitting_diagnosis } = req.body ?? {};
+    const pat = db.patients.find((p) => p.id === patient_id);
+    if (!pat || pat.is_active === false) {
+      res.status(404).json({ error: 'Selected active patient was not found.' });
+      return;
+    }
+    if (db.admissions.some((a) => a.patient_id === pat.id && a.status === 'Admitted')) {
+      res.status(409).json({ error: `${pat.full_name} is already admitted to a clinic bed.` });
+      return;
+    }
+    const bed = db.beds.find((b) => b.id === bed_id);
+    if (!bed) {
+      res.status(404).json({ error: 'Selected bed was not found.' });
+      return;
+    }
+    if (bed.status !== 'Available') {
+      res.status(409).json({ error: `Bed ${bed.bed_number} is currently ${bed.status}. Select an available bed.` });
+      return;
+    }
+    const ward = db.wards.find((w) => w.id === bed.ward_id);
+    if (!ward) {
+      res.status(404).json({ error: 'Associated ward was not found.' });
+      return;
+    }
+    const diagnosis = String(admitting_diagnosis || '').trim();
+    if (!diagnosis) {
+      res.status(400).json({ error: 'Admitting diagnosis or clinical indication is required.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const code = nextCode('ADM', db.admissions.map((a) => a.admission_code));
+    const adm = {
+      id: crypto.randomUUID(),
+      admission_code: code,
+      patient_id: pat.id,
+      ward_id: ward.id,
+      bed_id: bed.id,
+      admitting_doctor_id: admitting_doctor_id ? String(admitting_doctor_id) : null,
+      admitting_diagnosis: diagnosis.slice(0, 300),
+      daily_rate: ward.daily_rate,
+      status: 'Admitted' as const,
+      admitted_at: now,
+      discharged_at: null,
+      discharge_summary: null,
+      admitted_by: user.id,
+      discharged_by: null,
+      created_at: now,
+      updated_at: now,
+    };
+
+    db.admissions.unshift(adm);
+    bed.status = 'Occupied';
+    bed.current_admission_id = adm.id;
+    bed.updated_at = now;
+
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'PATIENT_ADMITTED',
+      entity_type: 'admission',
+      entity_id: code,
+      details: `Admitted ${pat.full_name} to ${ward.name} (${bed.bed_number}) — ${diagnosis}.`,
+    });
+    saveDb(db);
+    res.status(201).json({ admission: enrichAdmission(db, adm) });
+  });
+
+  app.post('/api/wards/admissions/:id/rounds', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const adm = db.admissions.find((a) => a.id === req.params.id);
+    if (!adm) {
+      res.status(404).json({ error: 'Admission record not found.' });
+      return;
+    }
+    if (adm.status !== 'Admitted') {
+      res.status(400).json({ error: 'Cannot add ward round notes to a discharged admission.' });
+      return;
+    }
+    const { note_type, clinical_note } = req.body ?? {};
+    const noteText = String(clinical_note || '').trim();
+    if (!noteText) {
+      res.status(400).json({ error: 'Clinical round note text is required.' });
+      return;
+    }
+    const allowedTypes = new Set<WardRoundNoteType>(['Nursing Round', 'Doctor Round', 'Medication Given', 'Vitals Check']);
+    const safeType: WardRoundNoteType = allowedTypes.has(note_type) ? note_type : 'Nursing Round';
+
+    const note: WardRoundNote = {
+      id: crypto.randomUUID(),
+      admission_id: adm.id,
+      recorded_by: user.id,
+      recorded_by_name: user.full_name,
+      note_type: safeType,
+      clinical_note: noteText.slice(0, 1000),
+      created_at: new Date().toISOString(),
+    };
+    db.ward_rounds.unshift(note);
+    adm.updated_at = note.created_at;
+    saveDb(db);
+    res.status(201).json({ note });
+  });
+
+  app.post('/api/wards/admissions/:id/discharge', requireAuth, requireRole('nurse', 'doctor', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const user = req.currentUser!;
+    const adm = db.admissions.find((a) => a.id === req.params.id);
+    if (!adm) {
+      res.status(404).json({ error: 'Admission record not found.' });
+      return;
+    }
+    if (adm.status !== 'Admitted') {
+      res.status(400).json({ error: 'Patient has already been discharged.' });
+      return;
+    }
+    const summary = String(req.body?.discharge_summary || '').trim();
+    if (!summary) {
+      res.status(400).json({ error: 'Discharge summary is required.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    adm.status = 'Discharged';
+    adm.discharged_at = now;
+    adm.discharge_summary = summary.slice(0, 1000);
+    adm.discharged_by = user.id;
+    adm.updated_at = now;
+
+    const bed = db.beds.find((b) => b.id === adm.bed_id);
+    if (bed) {
+      bed.status = 'Available';
+      bed.current_admission_id = null;
+      bed.updated_at = now;
+    }
+
+    const ward = db.wards.find((w) => w.id === adm.ward_id);
+    const pat = db.patients.find((p) => p.id === adm.patient_id);
+    const days = computeStayDays(adm.admitted_at, now);
+    const bedTotal = Math.round(days * adm.daily_rate * 100) / 100;
+
+    const pendingCharge: PendingBillingCharge = {
+      id: crypto.randomUUID(),
+      patient_id: adm.patient_id,
+      appointment_id: null,
+      source_type: 'Ward / Bed',
+      source_reference_id: adm.id,
+      tariff_id: null,
+      category: 'Ward / Bed',
+      description: `Inpatient Stay (${adm.admission_code}): ${ward?.name || 'Ward'} Bed ${bed?.bed_number || ''} (${days} day${days === 1 ? '' : 's'})`,
+      quantity: days,
+      unit_price: adm.daily_rate,
+      line_total: bedTotal,
+      status: 'Pending',
+      invoice_id: null,
+      created_by: user.id,
+      created_at: now,
+    };
+    db.billing_charge_queue.unshift(pendingCharge);
+
+    addNotification(db, {
+      recipient_role: 'billing',
+      title: 'Inpatient Discharge Auto-Bill Queued',
+      message: `${pat?.full_name || 'Patient'} discharged from ${ward?.name || 'Ward'} (${days} day(s) · ₦${bedTotal.toLocaleString()}).`,
+      category: 'billing',
+      reference_id: adm.id,
+    });
+    addActivityLog(db, {
+      actor_id: user.id,
+      actor_name: user.full_name,
+      actor_role: user.role,
+      action: 'PATIENT_DISCHARGED',
+      entity_type: 'admission',
+      entity_id: adm.admission_code,
+      details: `Discharged ${pat?.full_name || 'Patient'} after ${days} day(s); queued ₦${bedTotal} ward charge.`,
+    });
+    saveDb(db);
+    res.json({ admission: enrichAdmission(db, adm), pending_charge: pendingCharge });
+  });
+
+  app.patch('/api/wards/beds/:id', requireAuth, requireRole('nurse', 'admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const bed = db.beds.find((b) => b.id === req.params.id);
+    if (!bed) {
+      res.status(404).json({ error: 'Bed not found.' });
+      return;
+    }
+    if (bed.status === 'Occupied') {
+      res.status(409).json({ error: 'Cannot change status of an occupied bed. Discharge the patient first.' });
+      return;
+    }
+    const nextStatus = req.body?.status;
+    if (nextStatus !== 'Available' && nextStatus !== 'Maintenance') {
+      res.status(400).json({ error: 'Bed status must be Available or Maintenance.' });
+      return;
+    }
+    bed.status = nextStatus;
+    bed.updated_at = new Date().toISOString();
+    saveDb(db);
+    res.json({ ok: true });
+  });
+
+  // =========================================================================
   // NOTIFICATIONS
   // =========================================================================
 
@@ -2214,6 +2917,9 @@ async function startServer(): Promise<void> {
         low_stock_medications: db.medications.filter((m) => m.stock_quantity <= m.reorder_level).length,
         total_revenue: totalRevenue,
         outstanding_balance: outstandingBalance,
+        active_admissions: db.admissions.filter((a) => a.status === 'Admitted').length,
+        available_beds: db.beds.filter((b) => b.status === 'Available').length,
+        pending_auto_bills: db.billing_charge_queue.filter((c) => c.status === 'Pending').length,
       },
       staff,
       patients: managedPatients,
@@ -2881,6 +3587,106 @@ async function startServer(): Promise<void> {
     });
     saveDb(db);
     res.json({ ok: true });
+  });
+
+  app.post('/api/admin/staff/:id/reset-password', requireAuth, requireRole('admin', 'super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const admin = req.currentUser!;
+    const target = db.users.find((u) => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Staff account not found.' });
+      return;
+    }
+    if (target.role === 'super_admin') {
+      res.status(403).json({ error: 'Super Administrator passwords must be changed by the account owner.' });
+      return;
+    }
+    if (target.role === 'admin' && admin.role !== 'super_admin') {
+      res.status(403).json({ error: 'Only a Super Administrator can reset an Administrator password.' });
+      return;
+    }
+    const newPassword = String(req.body?.new_password || '');
+    if (newPassword.length < 8) {
+      res.status(400).json({ error: 'Temporary password must be at least 8 characters long.' });
+      return;
+    }
+
+    target.password_hash = hashPassword(newPassword);
+    target.token_version = (target.token_version ?? 1) + 1;
+    target.updated_at = new Date().toISOString();
+
+    addActivityLog(db, {
+      actor_id: admin.id,
+      actor_name: admin.full_name,
+      actor_role: admin.role,
+      action: 'STAFF_PASSWORD_RESET',
+      entity_type: 'user',
+      entity_id: target.email,
+      details: `Reset password and invalidated active sessions for ${target.full_name}.`,
+    });
+    saveDb(db);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/backup', requireAuth, requireRole('super_admin'), (req: AuthedRequest, res: Response) => {
+    const db = loadDb();
+    const admin = req.currentUser!;
+    const safeUsers = db.users.map(({ password_hash: _ph, token_version: _tv, ...rest }) => rest);
+
+    addActivityLog(db, {
+      actor_id: admin.id,
+      actor_name: admin.full_name,
+      actor_role: admin.role,
+      action: 'SUPER_ADMIN_EXPORT_BACKUP',
+      entity_type: 'system_backup',
+      entity_id: db.system_settings.hospital_name,
+      details: 'Exported full sanitized clinic database backup snapshot.',
+    });
+    saveDb(db);
+
+    res.json({
+      exported_at: new Date().toISOString(),
+      schema_version: '2.0',
+      hospital_name: db.system_settings.hospital_name,
+      exported_by: admin.full_name,
+      counts: {
+        staff: safeUsers.length,
+        patients: db.patients.length,
+        appointments: db.appointments.length,
+        consultations: db.consultations.length,
+        laboratory_requests: db.laboratory_requests.length,
+        prescriptions: db.prescriptions.length,
+        invoices: db.invoices.length,
+        payments: db.payments.length,
+        admissions: db.admissions.length,
+        tariffs: db.service_tariffs.length,
+      },
+      data: {
+        system_settings: db.system_settings,
+        departments: db.departments,
+        staff: safeUsers,
+        doctors: db.doctors,
+        patients: db.patients,
+        appointments: db.appointments,
+        vitals: db.vitals,
+        consultations: db.consultations,
+        laboratory_requests: db.laboratory_requests,
+        laboratory_results: db.laboratory_results,
+        medications: db.medications,
+        prescriptions: db.prescriptions,
+        prescription_items: db.prescription_items,
+        pharmacy_dispensing: db.pharmacy_dispensing,
+        service_tariffs: db.service_tariffs,
+        billing_charge_queue: db.billing_charge_queue,
+        invoices: db.invoices,
+        invoice_items: db.invoice_items,
+        payments: db.payments,
+        wards: db.wards,
+        beds: db.beds,
+        admissions: db.admissions,
+        ward_rounds: db.ward_rounds,
+      },
+    });
   });
 
   app.post('/api/admin/departments', requireAuth, requireRole('admin', 'super_admin'), (req: AuthedRequest, res: Response) => {

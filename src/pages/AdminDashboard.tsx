@@ -3,17 +3,22 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Archive,
+  BedDouble,
   Building2,
   Calendar,
+  DatabaseBackup,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Receipt,
   Settings,
   ShieldCheck,
+  Tags,
   UserCheck,
   UserPlus,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -36,7 +41,9 @@ import type {
   AdminOverviewStats,
   Appointment,
   Department,
+  InvoiceItemCategory,
   PatientRecord,
+  ServiceTariff,
   StaffAccountSummary,
   SystemSettings,
   UserRole,
@@ -45,11 +52,21 @@ import type {
 const VALID_ADMIN_TABS = new Set([
   'overview',
   'staff',
+  'tariffs',
   'departments',
   'operations',
   'logs',
   'settings',
 ]);
+
+const TARIFF_CATEGORIES: InvoiceItemCategory[] = [
+  'Consultation',
+  'Laboratory',
+  'Pharmacy',
+  'Procedure',
+  'Ward / Bed',
+  'Other',
+];
 
 export function AdminDashboard() {
   const { user } = useAuth();
@@ -82,6 +99,23 @@ export function AdminDashboard() {
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [settings, setSettings] = useState<SystemSettings | null>(null);
+  const [tariffs, setTariffs] = useState<ServiceTariff[]>([]);
+  const [tariffPriceDrafts, setTariffPriceDrafts] = useState<Record<string, string>>({});
+  const [newTariff, setNewTariff] = useState({
+    code: '',
+    name: '',
+    category: 'Consultation' as InvoiceItemCategory,
+    unit_price: '',
+  });
+  const [creatingTariff, setCreatingTariff] = useState(false);
+
+  // Admin Reset Staff Password modal
+  const [resetTarget, setResetTarget] = useState<StaffAccountSummary | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resettingPw, setResettingPw] = useState(false);
+
+  // Backup export state
+  const [exportingBackup, setExportingBackup] = useState(false);
 
   // Create Staff Form
   const [staffForm, setStaffForm] = useState({
@@ -109,10 +143,11 @@ export function AdminDashboard() {
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [ovRes, patRes, apptRes] = await Promise.all([
+      const [ovRes, patRes, apptRes, tariffRes] = await Promise.all([
         api.admin.overview(),
         api.patients.list(),
         api.appointments.list(),
+        api.billing.listTariffs(),
       ]);
       setStats(ovRes.stats);
       setStaff(ovRes.staff);
@@ -121,6 +156,12 @@ export function AdminDashboard() {
       setSettings(ovRes.settings);
       setPatients(patRes.patients);
       setAppointments(apptRes.appointments);
+      setTariffs(tariffRes.tariffs);
+      const drafts: Record<string, string> = {};
+      tariffRes.tariffs.forEach((t) => {
+        drafts[t.id] = String(t.unit_price);
+      });
+      setTariffPriceDrafts(drafts);
       setStaffForm((prev) => ({
         ...prev,
         department_id: prev.department_id || ovRes.departments[0]?.id || '',
@@ -242,6 +283,104 @@ export function AdminDashboard() {
     }
   };
 
+  const handleCreateTariff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const price = Number(newTariff.unit_price);
+    if (!newTariff.code.trim() || !newTariff.name.trim() || Number.isNaN(price) || price < 0) {
+      showToast('Enter a valid tariff code, name, and price.', 'error');
+      return;
+    }
+    setCreatingTariff(true);
+    try {
+      await api.billing.createTariff({
+        code: newTariff.code.trim().toUpperCase(),
+        name: newTariff.name.trim(),
+        category: newTariff.category,
+        unit_price: price,
+      });
+      showToast(`Added clinic tariff ${newTariff.code.toUpperCase()}`, 'success');
+      setNewTariff({ code: '', name: '', category: 'Consultation', unit_price: '' });
+      await loadAdminData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to add tariff', 'error');
+    } finally {
+      setCreatingTariff(false);
+    }
+  };
+
+  const handleSaveTariffPrice = async (tariff: ServiceTariff) => {
+    const nextPrice = Number(tariffPriceDrafts[tariff.id]);
+    if (Number.isNaN(nextPrice) || nextPrice < 0) {
+      showToast('Enter a valid non-negative price.', 'error');
+      return;
+    }
+    try {
+      await api.billing.updateTariff(tariff.id, { unit_price: nextPrice });
+      showToast(`Updated ${tariff.name} price to ₦${nextPrice.toLocaleString('en-NG')}`, 'success');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update tariff price', 'error');
+    }
+  };
+
+  const handleToggleTariff = async (tariff: ServiceTariff) => {
+    try {
+      await api.billing.updateTariff(tariff.id, { is_active: !tariff.is_active });
+      showToast(`${tariff.name} ${tariff.is_active ? 'disabled' : 'activated'}`, 'info');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to toggle tariff', 'error');
+    }
+  };
+
+  const handleResetStaffPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    if (resetPasswordValue.length < 8) {
+      showToast('Temporary password must be at least 8 characters.', 'error');
+      return;
+    }
+    setResettingPw(true);
+    try {
+      await api.admin.resetStaffPassword(resetTarget.id, resetPasswordValue);
+      showToast(
+        `Password reset for ${resetTarget.full_name}`,
+        'success',
+        'Previous sessions for this staff account were revoked.'
+      );
+      setResetTarget(null);
+      setResetPasswordValue('');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to reset staff password', 'error');
+    } finally {
+      setResettingPw(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setExportingBackup(true);
+    try {
+      const backup = await api.admin.downloadBackup();
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = `medcore-clinic-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      window.document.body.appendChild(link);
+      link.click();
+      window.document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Full clinic backup snapshot downloaded (.json)', 'success');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to export clinic backup', 'error');
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
   const handleTabChange = (nextTab: string) => {
     if (nextTab === 'patients') {
       navigate('/clinic/admin/patients');
@@ -259,6 +398,7 @@ export function AdminDashboard() {
     { id: 'overview', label: 'Clinic Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'patients', label: 'Patient Directory', icon: <Users className="w-4 h-4" /> },
     { id: 'staff', label: 'Staff & Roles', icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: 'tariffs', label: 'Price Catalog', icon: <Tags className="w-4 h-4" />, badgeCount: tariffs.length },
     { id: 'departments', label: 'Clinic Units', icon: <Building2 className="w-4 h-4" /> },
     { id: 'operations', label: 'Queue & Visits', icon: <Calendar className="w-4 h-4" /> },
     { id: 'logs', label: 'Audit Logs', icon: <FileText className="w-4 h-4" /> },
@@ -268,10 +408,11 @@ export function AdminDashboard() {
   const breadcrumbMap: Record<string, string> = {
     overview: 'Clinic Admin Overview',
     staff: 'Clinic Staff & Role Management',
+    tariffs: 'Editable Clinic Price Catalog & Tariffs',
     departments: 'Clinic Departments & Units',
     operations: 'Patients & Visits Monitor',
     logs: 'Clinic Activity Audit Logs',
-    settings: 'Clinic Policy & Settings',
+    settings: 'Clinic Policy, Settings & Data Backup',
   };
 
   return (
@@ -408,22 +549,32 @@ export function AdminDashboard() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-bold text-[#050038]">
-                      Clinic Billing &amp; Revenue Snapshot
+                      Clinic Billing, Auto-Bills &amp; Inpatient Snapshot
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Live collected clinic revenue and pending patient / HMO balances
+                      Live collected clinic revenue, queued department auto-bills, and ward bed occupancy
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/clinic/billing')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
-                  >
-                    <Receipt className="w-3.5 h-3.5" />
-                    <span>Open Billing &amp; Cashier Desk</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/clinic/wards')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#050038]/15 bg-white px-3.5 py-2 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] whitespace-nowrap"
+                    >
+                      <BedDouble className="w-3.5 h-3.5 text-[#4262FF]" />
+                      <span>Open Wards &amp; Beds</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/clinic/billing')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
+                    >
+                      <Receipt className="w-3.5 h-3.5" />
+                      <span>Open Billing &amp; Cashier Desk</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <StatCard
                     label="Total Revenue Collected"
                     value={`₦${Math.round(stats.total_revenue || 0).toLocaleString('en-NG')}`}
@@ -434,9 +585,16 @@ export function AdminDashboard() {
                   <StatCard
                     label="Outstanding Receivables"
                     value={`₦${Math.round(stats.outstanding_balance || 0).toLocaleString('en-NG')}`}
-                    hint="Unpaid and partially settled clinic bills"
+                    hint={`${stats.pending_auto_bills ?? 0} pending department auto-bills`}
                     icon={<Receipt className="w-5 h-5" />}
                     accent="amber"
+                  />
+                  <StatCard
+                    label="Inpatient Admissions"
+                    value={stats.active_admissions ?? 0}
+                    hint={`${stats.available_beds ?? 0} ward beds currently available`}
+                    icon={<BedDouble className="w-5 h-5" />}
+                    accent="blue"
                   />
                 </div>
               </div>
@@ -640,24 +798,168 @@ export function AdminDashboard() {
                           <td className="py-3 px-4">
                             <StatusBadge status={member.is_active ? 'Active' : 'Inactive'} />
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
                             {isRowSuperAdmin ? (
                               <span className="text-xs font-medium text-slate-400">Immutable</span>
                             ) : isAdminLocked ? (
                               <span className="text-xs font-medium text-slate-400">Super Admin Only</span>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleStaffActive(member)}
-                                className="rounded border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                              >
-                                {member.is_active ? 'Deactivate' : 'Activate'}
-                              </button>
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setResetTarget(member);
+                                    setResetPasswordValue('');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded border border-[#4262FF]/30 bg-[#E8F1FF]/60 px-2.5 py-1 text-xs font-semibold text-[#4262FF] hover:bg-[#E8F1FF]"
+                                >
+                                  <KeyRound className="w-3 h-3" />
+                                  <span>Reset Password</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleStaffActive(member)}
+                                  className="rounded border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                >
+                                  {member.is_active ? 'Deactivate' : 'Activate'}
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'tariffs' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleCreateTariff}
+                className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4"
+              >
+                <div>
+                  <h2 className="text-base font-bold text-[#050038]">
+                    Add Service Tariff to Clinic Price Catalog
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Prices configured here appear automatically in Billing invoice presets and
+                    drive Laboratory auto-billing rates.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Code (e.g., LAB-ECG) *"
+                    value={newTariff.code}
+                    onChange={(e) => setNewTariff((p) => ({ ...p, code: e.target.value }))}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Service / Test Name *"
+                    value={newTariff.name}
+                    onChange={(e) => setNewTariff((p) => ({ ...p, name: e.target.value }))}
+                    className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <select
+                    value={newTariff.category}
+                    onChange={(e) =>
+                      setNewTariff((p) => ({ ...p, category: e.target.value as InvoiceItemCategory }))
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {TARIFF_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold text-slate-700">Unit Price (₦):</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      step={50}
+                      placeholder="5000"
+                      value={newTariff.unit_price}
+                      onChange={(e) => setNewTariff((p) => ({ ...p, unit_price: e.target.value }))}
+                      className="w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={creatingTariff}
+                    className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60"
+                  >
+                    {creatingTariff ? 'Adding Tariff...' : 'Add Clinic Tariff'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-3 px-4">Code</th>
+                      <th className="py-3 px-4">Service Name</th>
+                      <th className="py-3 px-4">Category</th>
+                      <th className="py-3 px-4">Unit Price (₦)</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {tariffs.map((t) => (
+                      <tr key={t.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4 font-mono text-xs font-bold text-[#4262FF]">
+                          {t.code}
+                        </td>
+                        <td className="py-3 px-4 font-semibold text-[#050038]">{t.name}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{t.category}</td>
+                        <td className="py-3 px-4">
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              step={50}
+                              value={tariffPriceDrafts[t.id] ?? String(t.unit_price)}
+                              onChange={(e) =>
+                                setTariffPriceDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))
+                              }
+                              className="w-28 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold text-[#050038]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveTariffPrice(t)}
+                              className="rounded-lg bg-[#050038] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#4262FF]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge status={t.is_active ? 'Active' : 'Inactive'} />
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleTariff(t)}
+                            className="rounded border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            {t.is_active ? 'Disable' : 'Enable'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -877,88 +1179,201 @@ export function AdminDashboard() {
           )}
 
           {activeTab === 'settings' && settings && (
-            <form onSubmit={handleSaveSettings} className="max-w-xl rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
-              <h2 className="text-base font-bold text-[#050038]">Clinic Profile &amp; Scheduling Settings</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <form onSubmit={handleSaveSettings} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
+                <h2 className="text-base font-bold text-[#050038]">Clinic Profile &amp; Scheduling Settings</h2>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic / Hospital Name</label>
+                  <input
+                    type="text"
+                    value={settings.hospital_name}
+                    onChange={(e) => setSettings((s) => (s ? { ...s, hospital_name: e.target.value } : s))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Reception &amp; Emergency Phone (Shown on Printed Receipts &amp; Reports)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.emergency_phone || ''}
+                    onChange={(e) =>
+                      setSettings((s) => (s ? { ...s, emergency_phone: e.target.value } : s))
+                    }
+                    placeholder="+234 800 633 2673"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Operating Hours</label>
+                  <input
+                    type="text"
+                    value={settings.clinic_hours}
+                    onChange={(e) => setSettings((s) => (s ? { ...s, clinic_hours: e.target.value } : s))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Max Daily Visits</label>
+                    <input
+                      type="number"
+                      min={10}
+                      value={settings.max_daily_appointments}
+                      onChange={(e) =>
+                        setSettings((s) => (s ? { ...s, max_daily_appointments: Number(e.target.value) } : s))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Slot Interval (Minutes)</label>
+                    <input
+                      type="number"
+                      min={10}
+                      value={settings.appointment_slot_minutes}
+                      onChange={(e) =>
+                        setSettings((s) => (s ? { ...s, appointment_slot_minutes: Number(e.target.value) } : s))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={settings.allow_patient_cancellations}
+                    onChange={(e) =>
+                      setSettings((s) => (s ? { ...s, allow_patient_cancellations: e.target.checked } : s))
+                    }
+                    className="rounded border-slate-300"
+                  />
+                  <span>Allow front-desk staff to cancel un-checked-in visits</span>
+                </label>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0]"
+                  >
+                    {savingSettings ? 'Saving...' : 'Save Settings'}
+                  </button>
+                </div>
+              </form>
+
+              {isSuperAdmin && (
+                <div className="rounded-2xl border-[1.5px] border-[#050038]/12 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#FFF5C2] text-[#050038] flex items-center justify-center shrink-0">
+                      <DatabaseBackup className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-[#050038]">
+                        Clinic Data Backup &amp; Export
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                        Download a complete point-in-time JSON snapshot of patients, visits,
+                        consultations, lab reports, pharmacy stock, invoices, payments, wards, and
+                        tariffs. Staff password hashes and session secrets are automatically
+                        stripped before download.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={exportingBackup}
+                    onClick={() => void handleDownloadBackup()}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#050038] px-4 py-3 text-xs font-bold text-white hover:bg-[#4262FF] disabled:opacity-50 transition-colors"
+                  >
+                    <DatabaseBackup className="w-4 h-4" />
+                    <span>
+                      {exportingBackup
+                        ? 'Preparing Clinic Backup...'
+                        : 'Download Full Clinic Backup (.json)'}
+                    </span>
+                  </button>
+                  <div className="rounded-xl bg-[#FAFAFC] border border-[#050038]/10 p-3.5 text-[11px] text-[#050038]/70 space-y-1">
+                    <p className="font-bold text-[#050038]">Self-Hosted PHP + MySQL Tip:</p>
+                    <p>
+                      For automated nightly database backups on your clinic server, schedule{' '}
+                      <code className="font-mono bg-white px-1 py-0.5 rounded border border-[#050038]/10">
+                        mysqldump medcore_hms &gt; backup.sql
+                      </code>{' '}
+                      alongside periodic JSON exports here.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Admin Reset Staff Password Modal */}
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050038]/40 p-4"
+          onClick={() => setResetTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border-[1.5px] border-[#050038]/12 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#050038]/10 flex items-center justify-between">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic / Hospital Name</label>
-                <input
-                  type="text"
-                  value={settings.hospital_name}
-                  onChange={(e) => setSettings((s) => (s ? { ...s, hospital_name: e.target.value } : s))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+                <h3 className="font-display text-base font-extrabold text-[#050038]">
+                  Reset Staff Password
+                </h3>
+                <p className="text-xs text-[#050038]/60">
+                  {resetTarget.full_name} ({resetTarget.email})
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="p-1.5 rounded-lg text-[#050038]/50 hover:bg-[#FAFAFC]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleResetStaffPassword} className="p-5 space-y-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Assign a temporary password (minimum 8 characters). Any existing sessions for this
+                staff member will be revoked immediately.
+              </p>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Reception &amp; Emergency Phone (Shown on Printed Receipts &amp; Reports)
+                <label className="block text-xs font-bold text-[#050038] mb-1">
+                  New Temporary Password *
                 </label>
                 <input
-                  type="text"
-                  value={settings.emergency_phone || ''}
-                  onChange={(e) =>
-                    setSettings((s) => (s ? { ...s, emergency_phone: e.target.value } : s))
-                  }
-                  placeholder="+234 800 633 2673"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={resetPasswordValue}
+                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#4262FF] focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Operating Hours</label>
-                <input
-                  type="text"
-                  value={settings.clinic_hours}
-                  onChange={(e) => setSettings((s) => (s ? { ...s, clinic_hours: e.target.value } : s))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Daily Visits</label>
-                  <input
-                    type="number"
-                    min={10}
-                    value={settings.max_daily_appointments}
-                    onChange={(e) =>
-                      setSettings((s) => (s ? { ...s, max_daily_appointments: Number(e.target.value) } : s))
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Slot Interval (Minutes)</label>
-                  <input
-                    type="number"
-                    min={10}
-                    value={settings.appointment_slot_minutes}
-                    onChange={(e) =>
-                      setSettings((s) => (s ? { ...s, appointment_slot_minutes: Number(e.target.value) } : s))
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                  />
-                </div>
-              </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={settings.allow_patient_cancellations}
-                  onChange={(e) =>
-                    setSettings((s) => (s ? { ...s, allow_patient_cancellations: e.target.checked } : s))
-                  }
-                  className="rounded border-slate-300"
-                />
-                <span>Allow front-desk staff to cancel un-checked-in visits</span>
-              </label>
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setResetTarget(null)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
                 <button
                   type="submit"
-                  disabled={savingSettings}
-                  className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0]"
+                  disabled={resettingPw}
+                  className="rounded-xl bg-[#4262FF] px-5 py-2 text-xs font-bold text-white hover:bg-[#2D4BE0] disabled:opacity-50"
                 >
-                  {savingSettings ? 'Saving...' : 'Save Settings'}
+                  {resettingPw ? 'Resetting...' : 'Reset Password'}
                 </button>
               </div>
             </form>
-          )}
+          </div>
         </div>
       )}
     </DashboardLayout>

@@ -464,4 +464,138 @@ CREATE TABLE IF NOT EXISTS `payments` (
     ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 12. Editable Clinic Price Catalog & Auto-Billing Queue
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `service_tariffs` (
+  `id` CHAR(36) NOT NULL,
+  `code` VARCHAR(32) NOT NULL,
+  `name` VARCHAR(180) NOT NULL,
+  `category` ENUM('Consultation', 'Laboratory', 'Pharmacy', 'Procedure', 'Ward / Bed', 'Other') NOT NULL DEFAULT 'Other',
+  `unit_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_service_tariffs_code` (`code`),
+  KEY `idx_service_tariffs_category` (`category`, `is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `billing_charge_queue` (
+  `id` CHAR(36) NOT NULL,
+  `patient_id` CHAR(36) NOT NULL,
+  `source` ENUM('Consultation', 'Laboratory', 'Pharmacy', 'Ward / Bed', 'Procedure') NOT NULL,
+  `source_id` VARCHAR(64) NOT NULL,
+  `category` ENUM('Consultation', 'Laboratory', 'Pharmacy', 'Procedure', 'Ward / Bed', 'Other') NOT NULL DEFAULT 'Other',
+  `description` VARCHAR(220) NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `line_total` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('Pending', 'Billed', 'Waived') NOT NULL DEFAULT 'Pending',
+  `invoice_id` CHAR(36) NULL,
+  `created_by` CHAR(36) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_charge_queue_status` (`status`, `patient_id`),
+  KEY `idx_charge_queue_created` (`created_at`),
+  CONSTRAINT `fk_charge_queue_patient`
+    FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_charge_queue_invoice`
+    FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_charge_queue_created_by`
+    FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 13. Inpatient Wards, Beds, Admissions & Ward Round Notes
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `wards` (
+  `id` CHAR(36) NOT NULL,
+  `name` VARCHAR(140) NOT NULL,
+  `code` VARCHAR(24) NOT NULL,
+  `ward_type` ENUM('General', 'Maternity', 'Private Suite', 'Emergency Bay', 'Pediatrics') NOT NULL DEFAULT 'General',
+  `daily_rate` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_wards_code` (`code`),
+  KEY `idx_wards_active` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `beds` (
+  `id` CHAR(36) NOT NULL,
+  `ward_id` CHAR(36) NOT NULL,
+  `bed_number` VARCHAR(32) NOT NULL,
+  `status` ENUM('Available', 'Occupied', 'Maintenance') NOT NULL DEFAULT 'Available',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_beds_ward_number` (`ward_id`, `bed_number`),
+  KEY `idx_beds_status` (`status`),
+  CONSTRAINT `fk_beds_ward`
+    FOREIGN KEY (`ward_id`) REFERENCES `wards` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `admissions` (
+  `id` CHAR(36) NOT NULL,
+  `patient_id` CHAR(36) NOT NULL,
+  `ward_id` CHAR(36) NOT NULL,
+  `bed_id` CHAR(36) NOT NULL,
+  `admitting_doctor_id` CHAR(36) NULL,
+  `admission_reason` TEXT NOT NULL,
+  `diagnosis` TEXT NULL,
+  `daily_rate` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('Admitted', 'Discharged') NOT NULL DEFAULT 'Admitted',
+  `admitted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `discharged_at` DATETIME NULL,
+  `discharge_summary` TEXT NULL,
+  `admitted_by` CHAR(36) NOT NULL,
+  `discharged_by` CHAR(36) NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_admissions_status` (`status`, `admitted_at`),
+  KEY `idx_admissions_patient` (`patient_id`, `admitted_at`),
+  KEY `idx_admissions_bed` (`bed_id`, `status`),
+  CONSTRAINT `fk_admissions_patient`
+    FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_admissions_ward`
+    FOREIGN KEY (`ward_id`) REFERENCES `wards` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_admissions_bed`
+    FOREIGN KEY (`bed_id`) REFERENCES `beds` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_admissions_doctor`
+    FOREIGN KEY (`admitting_doctor_id`) REFERENCES `doctors` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_admissions_admitted_by`
+    FOREIGN KEY (`admitted_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_admissions_discharged_by`
+    FOREIGN KEY (`discharged_by`) REFERENCES `users` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ward_rounds` (
+  `id` CHAR(36) NOT NULL,
+  `admission_id` CHAR(36) NOT NULL,
+  `patient_id` CHAR(36) NOT NULL,
+  `note_type` ENUM('Nursing Round', 'Doctor Round', 'Medication Given', 'Vitals Check') NOT NULL DEFAULT 'Nursing Round',
+  `note` TEXT NOT NULL,
+  `recorded_by` CHAR(36) NOT NULL,
+  `recorded_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ward_rounds_admission` (`admission_id`, `recorded_at`),
+  CONSTRAINT `fk_ward_rounds_admission`
+    FOREIGN KEY (`admission_id`) REFERENCES `admissions` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_ward_rounds_patient`
+    FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_ward_rounds_recorded_by`
+    FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

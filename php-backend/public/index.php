@@ -16,6 +16,7 @@ require_once __DIR__ . '/../src/Controllers/AuthController.php';
 require_once __DIR__ . '/../src/Controllers/ClinicalController.php';
 require_once __DIR__ . '/../src/Controllers/DiagnosticsPharmacyController.php';
 require_once __DIR__ . '/../src/Controllers/BillingController.php';
+require_once __DIR__ . '/../src/Controllers/WardController.php';
 require_once __DIR__ . '/../src/Controllers/SetupController.php';
 require_once __DIR__ . '/../src/Controllers/AdminController.php';
 
@@ -66,6 +67,9 @@ try {
     }
     if ($method === 'POST' && $path === '/api/auth/logout') {
         AuthController::logout($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/auth/change-password') {
+        AuthController::changePassword($pdo);
     }
 
     // --- Reference Data ---
@@ -162,6 +166,44 @@ try {
     if ($method === 'PATCH' && preg_match('#^/api/billing/invoices/([^/]+)/void$#', $path, $m)) {
         BillingController::voidInvoice($pdo, $m[1]);
     }
+    if ($method === 'GET' && $path === '/api/billing/tariffs') {
+        BillingController::listTariffs($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/billing/tariffs') {
+        BillingController::createTariff($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/billing/tariffs/([^/]+)$#', $path, $m)) {
+        BillingController::updateTariff($pdo, $m[1]);
+    }
+    if ($method === 'GET' && $path === '/api/billing/pending-charges') {
+        BillingController::listPendingCharges($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/billing/pending-charges/convert') {
+        BillingController::convertPendingCharges($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/billing/pending-charges/([^/]+)/waive$#', $path, $m)) {
+        BillingController::waivePendingCharge($pdo, $m[1]);
+    }
+    if ($method === 'GET' && $path === '/api/billing/shift-report') {
+        BillingController::shiftReport($pdo);
+    }
+
+    // --- Inpatient Wards, Beds & Admissions ---
+    if ($method === 'GET' && $path === '/api/wards') {
+        WardController::overview($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/wards/admissions') {
+        WardController::admitPatient($pdo);
+    }
+    if ($method === 'POST' && preg_match('#^/api/wards/admissions/([^/]+)/rounds$#', $path, $m)) {
+        WardController::addRoundNote($pdo, $m[1]);
+    }
+    if ($method === 'POST' && preg_match('#^/api/wards/admissions/([^/]+)/discharge$#', $path, $m)) {
+        WardController::dischargePatient($pdo, $m[1]);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/wards/beds/([^/]+)$#', $path, $m)) {
+        WardController::updateBedStatus($pdo, $m[1]);
+    }
 
     // --- Notifications ---
     if ($method === 'GET' && $path === '/api/notifications') {
@@ -185,6 +227,12 @@ try {
     }
     if ($method === 'PATCH' && preg_match('#^/api/admin/staff/([^/]+)$#', $path, $m)) {
         AdminController::updateStaff($pdo, $m[1]);
+    }
+    if ($method === 'POST' && preg_match('#^/api/admin/staff/([^/]+)/reset-password$#', $path, $m)) {
+        AdminController::resetStaffPassword($pdo, $m[1]);
+    }
+    if ($method === 'GET' && $path === '/api/admin/backup') {
+        AdminController::downloadBackup($pdo);
     }
     if ($method === 'POST' && $path === '/api/admin/departments') {
         AdminController::createDepartment($pdo);

@@ -4,10 +4,12 @@ import type {
   AppNotification,
   Appointment,
   AuthUser,
+  BedStatus,
   BillingSummary,
   BulkPatientImportInputRow,
   BulkPatientImportSummary,
   BulkPatientPreviewRow,
+  ClinicBackupSnapshot,
   Consultation,
   CreatePatientPayload,
   Department,
@@ -22,12 +24,19 @@ import type {
   PatientVital,
   PaymentMethod,
   PaymentRecord,
+  PendingBillingCharge,
   Prescription,
+  ServiceTariff,
   SetupStatusResponse,
+  ShiftClosingReport,
   StaffAccountSummary,
   SystemSettings,
   UpdatePatientPayload,
   UserRole,
+  WardAdmission,
+  WardRoundNote,
+  WardRoundNoteType,
+  WardsOverviewResponse,
 } from '../types/hospital';
 
 const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
@@ -103,6 +112,11 @@ export const api = {
       }),
     logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
     me: () => request<{ user: AuthUser }>('/api/auth/me'),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<{ ok: boolean; token: string }>('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      }),
   },
   setup: {
     status: () => request<SetupStatusResponse>('/api/setup/status'),
@@ -167,6 +181,87 @@ export const api = {
       request<{ invoice: InvoiceRecord }>(`/api/billing/invoices/${invoiceId}/void`, {
         method: 'PATCH',
         body: JSON.stringify({ reason }),
+      }),
+    listTariffs: () => request<{ tariffs: ServiceTariff[] }>('/api/billing/tariffs'),
+    createTariff: (payload: {
+      code: string;
+      name: string;
+      category: InvoiceItemCategory;
+      unit_price: number;
+    }) =>
+      request<{ tariff: ServiceTariff }>('/api/billing/tariffs', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    updateTariff: (
+      id: string,
+      payload: Partial<{
+        name: string;
+        category: InvoiceItemCategory;
+        unit_price: number;
+        is_active: boolean;
+      }>
+    ) =>
+      request<{ tariff: ServiceTariff }>(`/api/billing/tariffs/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    listPendingCharges: () =>
+      request<{ charges: PendingBillingCharge[] }>('/api/billing/pending-charges'),
+    convertPendingCharges: (payload: {
+      patient_id: string;
+      charge_ids: string[];
+      billing_type: 'Self-Pay' | 'Corporate / HMO';
+      hmo_provider?: string;
+      discount_amount?: number;
+      notes?: string;
+    }) =>
+      request<{ invoice: InvoiceRecord }>('/api/billing/pending-charges/convert', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    waivePendingCharge: (id: string, reason?: string) =>
+      request<{ ok: boolean }>(`/api/billing/pending-charges/${id}/waive`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      }),
+    shiftReport: (date?: string) =>
+      request<{ report: ShiftClosingReport }>(
+        `/api/billing/shift-report${date ? `?date=${encodeURIComponent(date)}` : ''}`
+      ),
+  },
+  wards: {
+    overview: () => request<WardsOverviewResponse>('/api/wards'),
+    admitPatient: (payload: {
+      patient_id: string;
+      bed_id: string;
+      admitting_doctor_id?: string | null;
+      admitting_diagnosis: string;
+    }) =>
+      request<{ admission: WardAdmission }>('/api/wards/admissions', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    addRoundNote: (
+      admissionId: string,
+      payload: { note_type: WardRoundNoteType; clinical_note: string }
+    ) =>
+      request<{ note: WardRoundNote }>(`/api/wards/admissions/${admissionId}/rounds`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    dischargePatient: (admissionId: string, payload: { discharge_summary: string }) =>
+      request<{ admission: WardAdmission; pending_charge: PendingBillingCharge }>(
+        `/api/wards/admissions/${admissionId}/discharge`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      ),
+    updateBedStatus: (bedId: string, status: Extract<BedStatus, 'Available' | 'Maintenance'>) =>
+      request<{ ok: boolean }>(`/api/wards/beds/${bedId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
       }),
   },
   patients: {
@@ -320,6 +415,12 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
+    resetStaffPassword: (id: string, newPassword: string) =>
+      request<{ ok: boolean }>(`/api/admin/staff/${id}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ new_password: newPassword }),
+      }),
+    downloadBackup: () => request<ClinicBackupSnapshot>('/api/admin/backup'),
     createDepartment: (payload: Record<string, unknown>) =>
       request<{ department: Department }>('/api/admin/departments', {
         method: 'POST',

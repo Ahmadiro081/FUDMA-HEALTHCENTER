@@ -50,6 +50,9 @@ final class AdminController
             'low_stock_medications' => (int) $pdo->query('SELECT COUNT(*) FROM medications WHERE stock_quantity <= reorder_level')->fetchColumn(),
             'total_revenue'         => (float) $pdo->query("SELECT COALESCE(SUM(p.amount), 0) FROM payments p INNER JOIN invoices i ON i.id = p.invoice_id WHERE i.status <> 'Voided'")->fetchColumn(),
             'outstanding_balance'   => (float) $pdo->query("SELECT COALESCE(SUM(balance_due), 0) FROM invoices WHERE status <> 'Voided'")->fetchColumn(),
+            'active_admissions'     => (int) $pdo->query("SELECT COUNT(*) FROM admissions WHERE status = 'Admitted'")->fetchColumn(),
+            'available_beds'        => (int) $pdo->query("SELECT COUNT(*) FROM beds WHERE status = 'Available'")->fetchColumn(),
+            'pending_auto_bills'    => (int) $pdo->query("SELECT COUNT(*) FROM billing_charge_queue WHERE status = 'Pending'")->fetchColumn(),
         ];
 
         $staffRows = $pdo->query(
@@ -181,6 +184,89 @@ final class AdminController
 
         Auth::logActivity($pdo, $user, 'STAFF_UPDATED', 'user', $staffId, "Updated role={$nextRole}, active={$nextActive}");
         Http::json(200, ['ok' => true]);
+    }
+
+    public static function resetStaffPassword(PDO $pdo, string $staffId): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['admin', 'super_admin']);
+
+        $stmt = $pdo->prepare('SELECT id, full_name, role FROM users WHERE id = ? LIMIT 1');
+        $stmt->execute([$staffId]);
+        $target = $stmt->fetch();
+        if (!$target) {
+            Http::error(404, 'Staff member not found.');
+        }
+        if ($target['role'] === 'super_admin' && $user['role'] !== 'super_admin') {
+            Http::error(403, 'Only a Super Administrator can reset a Super Administrator password.');
+        }
+        if ($target['role'] === 'admin' && $user['role'] !== 'super_admin' && $target['id'] !== $user['id']) {
+            Http::error(403, 'Only a Super Administrator can reset another Administrator password.');
+        }
+
+        $body = Http::jsonBody();
+        $newPassword = (string) ($body['new_password'] ?? '');
+        if (strlen($newPassword) < 8) {
+            Http::error(400, 'New password must be at least 8 characters long.');
+        }
+
+        $upd = $pdo->prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?');
+        $upd->execute([password_hash($newPassword, PASSWORD_DEFAULT), $staffId]);
+
+        Auth::logActivity($pdo, $user, 'STAFF_PASSWORD_RESET', 'user', $staffId, "Reset password and revoked sessions for {$target['full_name']}");
+        Http::json(200, ['ok' => true]);
+    }
+
+    public static function downloadBackup(PDO $pdo): void
+    {
+        $user = Auth::requireAuth($pdo);
+        Auth::requireRole($user, ['super_admin']);
+
+        $settings = $pdo->query('SELECT * FROM system_settings WHERE id = 1 LIMIT 1')->fetch() ?: [];
+        $staff = $pdo->query(
+            'SELECT id, full_name, email, username, phone, role, department_id, gender, date_of_birth, address, is_active, created_at FROM users ORDER BY created_at DESC'
+        )->fetchAll();
+
+        $tables = [
+            'departments'          => $pdo->query('SELECT * FROM departments')->fetchAll(),
+            'staff'                => $staff,
+            'doctors'              => $pdo->query('SELECT * FROM doctors')->fetchAll(),
+            'patients'             => $pdo->query('SELECT * FROM patients')->fetchAll(),
+            'appointments'         => $pdo->query('SELECT * FROM appointments')->fetchAll(),
+            'vitals'               => $pdo->query('SELECT * FROM patient_vitals')->fetchAll(),
+            'consultations'        => $pdo->query('SELECT * FROM consultations')->fetchAll(),
+            'lab_requests'         => $pdo->query('SELECT * FROM laboratory_requests')->fetchAll(),
+            'lab_results'          => $pdo->query('SELECT * FROM laboratory_results')->fetchAll(),
+            'medications'          => $pdo->query('SELECT * FROM medications')->fetchAll(),
+            'prescriptions'        => $pdo->query('SELECT * FROM prescriptions')->fetchAll(),
+            'prescription_items'   => $pdo->query('SELECT * FROM prescription_items')->fetchAll(),
+            'pharmacy_dispensing'  => $pdo->query('SELECT * FROM pharmacy_dispensing')->fetchAll(),
+            'service_tariffs'      => $pdo->query('SELECT * FROM service_tariffs')->fetchAll(),
+            'billing_charge_queue' => $pdo->query('SELECT * FROM billing_charge_queue')->fetchAll(),
+            'invoices'             => $pdo->query('SELECT * FROM invoices')->fetchAll(),
+            'invoice_items'        => $pdo->query('SELECT * FROM invoice_items')->fetchAll(),
+            'payments'             => $pdo->query('SELECT * FROM payments')->fetchAll(),
+            'wards'                => $pdo->query('SELECT * FROM wards')->fetchAll(),
+            'beds'                 => $pdo->query('SELECT * FROM beds')->fetchAll(),
+            'admissions'           => $pdo->query('SELECT * FROM admissions')->fetchAll(),
+            'ward_rounds'          => $pdo->query('SELECT * FROM ward_rounds')->fetchAll(),
+            'activity_logs'        => $pdo->query('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 1000')->fetchAll(),
+        ];
+
+        $counts = [];
+        foreach ($tables as $key => $rows) {
+            $counts[$key] = count($rows);
+        }
+
+        Auth::logActivity($pdo, $user, 'CLINIC_BACKUP_EXPORTED', 'system', 'backup', 'Exported full clinic JSON backup snapshot');
+        Http::json(200, [
+            'exported_at'    => gmdate('c'),
+            'schema_version' => 'medcore-hms-v2',
+            'hospital_name'  => $settings['hospital_name'] ?? 'MedCore Private Clinic',
+            'exported_by'    => $user['full_name'],
+            'counts'         => $counts,
+            'data'           => array_merge(['settings' => $settings], $tables),
+        ]);
     }
 
     public static function createDepartment(PDO $pdo): void

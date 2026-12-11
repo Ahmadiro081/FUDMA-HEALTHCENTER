@@ -11,6 +11,7 @@ import { NursingDashboard } from './pages/NursingDashboard';
 import { PatientDirectoryPage } from './pages/PatientDirectoryPage';
 import { PharmacyDashboard } from './pages/PharmacyDashboard';
 import { SetupWizardPage } from './pages/SetupWizardPage';
+import { WardsDashboard } from './pages/WardsDashboard';
 
 export default function App() {
   return (
@@ -62,6 +63,14 @@ export default function App() {
               element={
                 <ProtectedRoute allowedRoles={['billing', 'admin', 'super_admin']}>
                   <BillingDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/clinic/wards"
+              element={
+                <ProtectedRoute allowedRoles={['nurse', 'doctor', 'admin', 'super_admin']}>
+                  <WardsDashboard />
                 </ProtectedRoute>
               }
             />
