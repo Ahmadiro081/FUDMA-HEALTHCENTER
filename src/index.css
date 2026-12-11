@@ -4,16 +4,22 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-medical-navy: #0F4C81;
-  --color-medical-blue: #0369A1;
-  --color-medical-teal: #0D9488;
+  --color-miro-ink: #050038;
+  --color-miro-blue: #4262FF;
+  --color-miro-blue-dark: #2D4BE0;
+  --color-miro-yellow: #FFD02F;
+  --color-miro-yellow-soft: #FFF5C2;
+  --color-miro-mint: #D1FAE5;
+  --color-miro-sky: #DBEAFE;
+  --color-miro-violet: #EDE9FE;
+  --color-miro-rose: #FFE4E6;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0F172A;
-    background-color: #FFFFFF;
+    color: #050038;
+    background-color: #FAFAFC;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
@@ -21,6 +27,7 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
+    color: #050038;
     text-wrap: balance;
   }
 
@@ -31,9 +38,31 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #0369A1;
+    outline: 2px solid #4262FF;
     outline-offset: 2px;
   }
+}
+
+/* Signature Miro tactile dot-grid workspace canvas */
+.miro-canvas {
+  background-color: #FAFAFC;
+  background-image: radial-gradient(rgba(5, 0, 56, 0.14) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
+}
+
+/* Floating crisp geometric workspace card */
+.miro-card {
+  background-color: #FFFFFF;
+  border: 1.5px solid rgba(5, 0, 56, 0.1);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(5, 0, 56, 0.055);
+}
+
+.miro-card-subtle {
+  background-color: #FFFFFF;
+  border: 1.5px solid rgba(5, 0, 56, 0.09);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgba(5, 0, 56, 0.04);
 }
 
 .tabular-nums {

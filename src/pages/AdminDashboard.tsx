@@ -243,9 +243,7 @@ export function AdminDashboard() {
 
   const handleTabChange = (nextTab: string) => {
     if (nextTab === 'students') {
-      if (isSuperAdmin) {
-        navigate('/portal/admin/student-management');
-      }
+      navigate('/clinic/admin/patients');
       return;
     }
     setActiveTab(nextTab);
@@ -257,52 +255,48 @@ export function AdminDashboard() {
   };
 
   const navItems: SidebarNavItem[] = [
-    { id: 'overview', label: 'Hospital Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    ...(isSuperAdmin
-      ? [{ id: 'students', label: 'Student Management', icon: <GraduationCap className="w-4 h-4" /> }]
-      : []),
+    { id: 'overview', label: 'Clinic Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'students', label: 'Patient Directory', icon: <GraduationCap className="w-4 h-4" /> },
     { id: 'staff', label: 'Staff & Roles', icon: <ShieldCheck className="w-4 h-4" /> },
-    { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'operations', label: 'Patients & Appointments', icon: <Users className="w-4 h-4" /> },
-    { id: 'logs', label: 'Activity Audit Logs', icon: <FileText className="w-4 h-4" /> },
-    { id: 'settings', label: 'System Settings', icon: <Settings className="w-4 h-4" /> },
+    { id: 'departments', label: 'Clinic Units', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'operations', label: 'Queue & Visits', icon: <Users className="w-4 h-4" /> },
+    { id: 'logs', label: 'Audit Logs', icon: <FileText className="w-4 h-4" /> },
+    { id: 'settings', label: 'Clinic Settings', icon: <Settings className="w-4 h-4" /> },
   ];
 
   const breadcrumbMap: Record<string, string> = {
-    overview: 'Administrator Overview',
-    staff: 'Staff Accounts & Role Management',
-    departments: 'Clinical Departments',
-    operations: 'Patients & Appointments Monitor',
-    logs: 'Hospital Activity Audit Logs',
-    settings: 'System Policy & Settings',
+    overview: 'Clinic Admin Overview',
+    staff: 'Clinic Staff & Role Management',
+    departments: 'Clinic Departments & Units',
+    operations: 'Patients & Visits Monitor',
+    logs: 'Clinic Activity Audit Logs',
+    settings: 'Clinic Policy & Settings',
   };
 
   return (
     <DashboardLayout
-      portalTitle={isSuperAdmin ? 'Super Administrator' : 'System Administrator'}
-      breadcrumb={breadcrumbMap[activeTab] || (isSuperAdmin ? 'Super Administrator' : 'Administrator')}
+      portalTitle={isSuperAdmin ? 'Clinic Super Admin' : 'Clinic Administrator'}
+      breadcrumb={breadcrumbMap[activeTab] || 'Clinic Administration'}
       navItems={navItems}
       activeTab={activeTab}
       onTabChange={handleTabChange}
       headerAction={
         <div className="flex items-center gap-2">
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => navigate('/portal/admin/student-management')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-            >
-              <GraduationCap className="w-3.5 h-3.5 text-[#0F4C81]" />
-              <span>Manage Students</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => navigate('/clinic/admin/patients')}
+            className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#050038]/15 bg-white px-3 py-2 text-xs font-bold text-[#050038] hover:border-[#4262FF] hover:text-[#4262FF] whitespace-nowrap shrink-0 transition-colors"
+          >
+            <Users className="w-3.5 h-3.5 text-[#4262FF]" />
+            <span>Patient Directory</span>
+          </button>
           <button
             type="button"
             onClick={() => handleTabChange('staff')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4262FF] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#2D4BE0] whitespace-nowrap shrink-0 transition-colors"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Provision Staff</span>
+            <span>Add Clinic Staff</span>
           </button>
         </div>
       }
@@ -312,12 +306,14 @@ export function AdminDashboard() {
       ) : (
         <div className="space-y-6">
           {isSuperAdmin && (
-            <div className="rounded-lg border border-slate-300 bg-slate-900 px-4 py-3 text-xs text-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0" />
+            <div className="rounded-2xl border-[1.5px] border-[#050038] bg-[#050038] px-5 py-3.5 text-xs text-white/90 flex flex-wrap items-center justify-between gap-2 shadow-[0_8px_24px_rgba(5,0,56,0.12)]">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FFD02F] text-[#050038] shrink-0">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </span>
                 <span>
-                  <strong className="font-semibold text-white">Privileged Super Admin Governance:</strong>{' '}
-                  Full hospital control active. Exclusive authority to provision or govern Administrator accounts; all activity is audited.
+                  <strong className="font-bold text-white">Clinic Administrator Control:</strong>{' '}
+                  Manage all clinic staff, patient records, departments, and switch to any clinical desk directly from the left rail.
                 </span>
               </div>
               <button
@@ -326,7 +322,7 @@ export function AdminDashboard() {
                   setLogFilter('super_admin');
                   setActiveTab('logs');
                 }}
-                className="font-semibold text-sky-300 hover:underline whitespace-nowrap"
+                className="font-bold text-[#FFD02F] hover:underline whitespace-nowrap"
               >
                 View Super Admin Audit
               </button>
@@ -364,10 +360,10 @@ export function AdminDashboard() {
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {isSuperAdmin && (
-                <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+                <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900">
+                      <h2 className="text-sm font-bold text-[#050038]">
                         Student Portal Account Metrics
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -377,7 +373,7 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => navigate('/portal/admin/student-management')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
                     >
                       <GraduationCap className="w-3.5 h-3.5" />
                       <span>Open Student Management</span>
@@ -410,8 +406,8 @@ export function AdminDashboard() {
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 rounded-lg border border-slate-200 bg-white p-5">
-                  <h2 className="text-sm font-bold text-slate-900">Appointments by Workflow Status</h2>
+                <div className="lg:col-span-2 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
+                  <h2 className="text-sm font-bold text-[#050038]">Appointments by Workflow Status</h2>
                   <p className="text-xs text-slate-500 mt-0.5">Live distribution across hospital queues</p>
                   <div className="h-72 mt-4">
                     <ResponsiveContainer width="100%" height="100%">
@@ -420,19 +416,19 @@ export function AdminDashboard() {
                         <XAxis dataKey="status" tick={{ fontSize: 11, fill: '#475569' }} />
                         <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
                         <Tooltip />
-                        <Bar dataKey="count" fill="#0F4C81" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="count" fill="#4262FF" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white p-5">
+                <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h2 className="text-sm font-bold text-slate-900">Recent Audit Events</h2>
+                    <h2 className="text-sm font-bold text-[#050038]">Recent Audit Events</h2>
                     <button
                       type="button"
                       onClick={() => handleTabChange('logs')}
-                      className="text-xs font-semibold text-[#0369A1] hover:underline"
+                      className="text-xs font-semibold text-[#2D4BE0] hover:underline"
                     >
                       Full log
                     </button>
@@ -440,7 +436,7 @@ export function AdminDashboard() {
                   <div className="mt-3 space-y-3">
                     {activityLogs.slice(0, 6).map((log) => (
                       <div key={log.id} className="pb-2.5 border-b border-slate-100 last:border-0 text-xs">
-                        <p className="font-semibold text-slate-900">{log.action}</p>
+                        <p className="font-semibold text-[#050038]">{log.action}</p>
                         <p className="text-slate-600 mt-0.5">{log.details}</p>
                         <p className="text-[11px] font-mono text-slate-400 mt-0.5">
                           {log.actor_name} ({log.actor_role}) · {new Date(log.created_at).toLocaleTimeString()}
@@ -455,9 +451,9 @@ export function AdminDashboard() {
 
           {activeTab === 'staff' && (
             <div className="space-y-6">
-              <form onSubmit={handleCreateStaff} className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+              <form onSubmit={handleCreateStaff} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Create Staff Account &amp; Assign Role</h2>
+                  <h2 className="text-base font-bold text-[#050038]">Create Staff Account &amp; Assign Role</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isSuperAdmin
                       ? 'Privileged roles (Nurse, Lab Scientist, Pharmacist, Doctor, Admin) are strictly provisioned here.'
@@ -542,14 +538,14 @@ export function AdminDashboard() {
                   <button
                     type="submit"
                     disabled={creatingStaff}
-                    className="rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60"
+                    className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60"
                   >
                     {creatingStaff ? 'Provisioning...' : 'Create Staff Account'}
                   </button>
                 </div>
               </form>
 
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -567,7 +563,7 @@ export function AdminDashboard() {
                       return (
                         <tr key={member.id} className="hover:bg-slate-50/70">
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-slate-900">{member.full_name}</p>
+                            <p className="font-semibold text-[#050038]">{member.full_name}</p>
                             {member.login_username && (
                               <p className="text-xs font-mono text-slate-600">
                                 Privileged ID: {member.login_username}
@@ -632,8 +628,8 @@ export function AdminDashboard() {
 
           {activeTab === 'departments' && (
             <div className="space-y-6">
-              <form onSubmit={handleCreateDepartment} className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
-                <h2 className="text-base font-bold text-slate-900">Add Clinical Department</h2>
+              <form onSubmit={handleCreateDepartment} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
+                <h2 className="text-base font-bold text-[#050038]">Add Clinical Department</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <input
                     type="text"
@@ -670,7 +666,7 @@ export function AdminDashboard() {
                   <button
                     type="submit"
                     disabled={creatingDept}
-                    className="rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white"
                   >
                     {creatingDept ? 'Adding...' : 'Add Department'}
                   </button>
@@ -679,12 +675,12 @@ export function AdminDashboard() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {departments.map((d) => (
-                  <div key={d.id} className="rounded-lg border border-slate-200 bg-white p-5 flex items-start justify-between gap-4">
+                  <div key={d.id} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-xs font-mono font-semibold text-[#0F4C81]">
+                      <p className="text-xs font-mono font-semibold text-[#4262FF]">
                         {d.code} · {d.location || 'Main Complex'}
                       </p>
-                      <h3 className="text-sm font-bold text-slate-900 mt-1">{d.name}</h3>
+                      <h3 className="text-sm font-bold text-[#050038] mt-1">{d.name}</h3>
                       <p className="text-xs text-slate-600 mt-1">{d.description}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2 shrink-0">
@@ -692,7 +688,7 @@ export function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => handleToggleDepartment(d)}
-                        className="text-xs font-semibold text-[#0369A1] hover:underline"
+                        className="text-xs font-semibold text-[#2D4BE0] hover:underline"
                       >
                         {d.is_active ? 'Disable' : 'Enable'}
                       </button>
@@ -705,9 +701,9 @@ export function AdminDashboard() {
 
           {activeTab === 'operations' && (
             <div className="space-y-6">
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <div className="px-5 py-4 border-b border-slate-200">
-                  <h2 className="text-sm font-bold text-slate-900">Hospital Appointments Monitor</h2>
+                  <h2 className="text-sm font-bold text-[#050038]">Hospital Appointments Monitor</h2>
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -724,7 +720,7 @@ export function AdminDashboard() {
                     {appointments.map((a) => (
                       <tr key={a.id}>
                         <td className="py-3 px-4 font-mono text-xs font-semibold">{a.appointment_code}</td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{a.patient_name}</td>
+                        <td className="py-3 px-4 font-medium text-[#050038]">{a.patient_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">{a.department_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-700">{a.doctor_name || 'Unassigned'}</td>
                         <td className="py-3 px-4 font-mono text-xs">{a.appointment_date} {a.appointment_time}</td>
@@ -735,9 +731,9 @@ export function AdminDashboard() {
                 </table>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <div className="px-5 py-4 border-b border-slate-200">
-                  <h2 className="text-sm font-bold text-slate-900">Patient Directory ({patients.length})</h2>
+                  <h2 className="text-sm font-bold text-[#050038]">Patient Directory ({patients.length})</h2>
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -752,8 +748,8 @@ export function AdminDashboard() {
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {patients.map((p) => (
                       <tr key={p.id}>
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#0F4C81]">{p.hospital_number}</td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{p.full_name}</td>
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#4262FF]">{p.hospital_number}</td>
+                        <td className="py-3 px-4 font-medium text-[#050038]">{p.full_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">{p.patient_category}</td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-600">{p.phone || '—'}</td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-700">{p.blood_group} / {p.genotype}</td>
@@ -766,15 +762,15 @@ export function AdminDashboard() {
           )}
 
           {activeTab === 'logs' && (
-            <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
               <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-bold text-slate-900">System Activity &amp; Audit Logs</h2>
+                <h2 className="text-sm font-bold text-[#050038]">System Activity &amp; Audit Logs</h2>
                 <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setLogFilter('all')}
                     className={`rounded-md px-3 py-1 font-semibold transition-colors ${
-                      logFilter === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      logFilter === 'all' ? 'bg-white text-[#050038] shadow-xs' : 'text-slate-600 hover:text-[#050038]'
                     }`}
                   >
                     All Audit Logs ({activityLogs.length})
@@ -785,7 +781,7 @@ export function AdminDashboard() {
                     className={`rounded-md px-3 py-1 font-semibold transition-colors ${
                       logFilter === 'super_admin'
                         ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        : 'text-slate-600 hover:text-[#050038]'
                     }`}
                   >
                     Super Admin Audit
@@ -810,7 +806,7 @@ export function AdminDashboard() {
                         <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
                           {new Date(log.created_at).toLocaleString()}
                         </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">
+                        <td className="py-3 px-4 font-medium text-[#050038]">
                           {log.actor_name}{' '}
                           <span
                             className={
@@ -822,7 +818,7 @@ export function AdminDashboard() {
                             ({log.actor_role})
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono font-semibold text-[#0F4C81]">{log.action}</td>
+                        <td className="py-3 px-4 font-mono font-semibold text-[#4262FF]">{log.action}</td>
                         <td className="py-3 px-4 font-mono text-slate-600">
                           {log.entity_type} {log.entity_id ? `· ${log.entity_id}` : ''}
                         </td>
@@ -843,8 +839,8 @@ export function AdminDashboard() {
           )}
 
           {activeTab === 'settings' && settings && (
-            <form onSubmit={handleSaveSettings} className="max-w-xl rounded-lg border border-slate-200 bg-white p-6 space-y-4">
-              <h2 className="text-base font-bold text-slate-900">Hospital Scheduling &amp; Policy Settings</h2>
+            <form onSubmit={handleSaveSettings} className="max-w-xl rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
+              <h2 className="text-base font-bold text-[#050038]">Hospital Scheduling &amp; Policy Settings</h2>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Clinic Operating Hours</label>
                 <input
@@ -895,7 +891,7 @@ export function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={savingSettings}
-                  className="rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1]"
+                  className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0]"
                 >
                   {savingSettings ? 'Saving...' : 'Save Settings'}
                 </button>

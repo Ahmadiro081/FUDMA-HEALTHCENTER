@@ -1,0 +1,196 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * MedCore HMS — Plain PHP (PDO) + MySQL Front Controller
+ * Single entry point routing /api/* endpoints identically to the React SPA contract.
+ */
+
+require_once __DIR__ . '/../config/env.php';
+Env::load(__DIR__ . '/../.env');
+
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../src/Http.php';
+require_once __DIR__ . '/../src/Auth.php';
+require_once __DIR__ . '/../src/Controllers/AuthController.php';
+require_once __DIR__ . '/../src/Controllers/ClinicalController.php';
+require_once __DIR__ . '/../src/Controllers/DiagnosticsPharmacyController.php';
+require_once __DIR__ . '/../src/Controllers/AdminController.php';
+
+Http::applySecurityAndCorsHeaders();
+
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$rawUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$path = rtrim($rawUri, '/') ?: '/';
+
+// Strip optional base prefix if hosted inside a subdirectory (e.g. /php-backend/public/api/...)
+if (($apiPos = strpos($path, '/api/')) !== false) {
+    $path = substr($path, $apiPos);
+}
+
+try {
+    if ($method === 'GET' && $path === '/api/health') {
+        $pdo = Database::connection();
+        $pdo->query('SELECT 1');
+        Http::json(200, [
+            'status'   => 'ok',
+            'engine'   => 'Plain PHP PDO + MySQL',
+            'php'      => PHP_VERSION,
+        ]);
+    }
+
+    $pdo = Database::connection();
+
+    // --- Single-Clinic Staff & Admin Auth ---
+    if ($method === 'POST' && $path === '/api/auth/login') {
+        AuthController::login($pdo, false);
+    }
+    if ($method === 'POST' && $path === '/api/auth/admin-login') {
+        AuthController::login($pdo, true);
+    }
+    if ($method === 'POST' && $path === '/api/auth/bootstrap-admin') {
+        AuthController::bootstrapAdmin($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/auth/me') {
+        AuthController::me($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/auth/logout') {
+        AuthController::logout($pdo);
+    }
+
+    // --- Reference Data ---
+    if ($method === 'GET' && $path === '/api/departments') {
+        ClinicalController::listDepartments($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/doctors') {
+        ClinicalController::listDoctors($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/settings/public') {
+        ClinicalController::publicSettings($pdo);
+    }
+
+    // --- Patients ---
+    if ($method === 'GET' && $path === '/api/patients') {
+        ClinicalController::listPatients($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/patients/walk-in') {
+        ClinicalController::createWalkInPatient($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/patients/([^/]+)$#', $path, $m)) {
+        ClinicalController::updatePatient($pdo, $m[1]);
+    }
+
+    // --- Appointments & Queue ---
+    if ($method === 'GET' && $path === '/api/appointments') {
+        ClinicalController::listAppointments($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/appointments') {
+        ClinicalController::createAppointment($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/appointments/([^/]+)$#', $path, $m)) {
+        ClinicalController::updateAppointment($pdo, $m[1]);
+    }
+
+    // --- Nursing Vitals & Doctor Consultations ---
+    if ($method === 'GET' && $path === '/api/vitals') {
+        ClinicalController::listVitals($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/vitals') {
+        ClinicalController::recordVitals($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/consultations') {
+        ClinicalController::listConsultations($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/consultations') {
+        ClinicalController::saveConsultation($pdo);
+    }
+
+    // --- Laboratory ---
+    if ($method === 'GET' && ($path === '/api/lab-requests' || $path === '/api/laboratory/requests')) {
+        DiagnosticsPharmacyController::listLabRequests($pdo);
+    }
+    if ($method === 'POST' && ($path === '/api/lab-requests' || $path === '/api/laboratory/requests')) {
+        DiagnosticsPharmacyController::createLabRequest($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/(?:lab-requests|laboratory/requests)/([^/]+)$#', $path, $m)) {
+        DiagnosticsPharmacyController::updateLabRequest($pdo, $m[1]);
+    }
+
+    // --- Pharmacy ---
+    if ($method === 'GET' && ($path === '/api/medications' || $path === '/api/pharmacy/medications')) {
+        DiagnosticsPharmacyController::listMedications($pdo);
+    }
+    if ($method === 'POST' && ($path === '/api/medications' || $path === '/api/pharmacy/medications')) {
+        DiagnosticsPharmacyController::createMedication($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/(?:medications|pharmacy/medications)/([^/]+)$#', $path, $m)) {
+        DiagnosticsPharmacyController::updateMedication($pdo, $m[1]);
+    }
+    if ($method === 'GET' && ($path === '/api/prescriptions' || $path === '/api/pharmacy/prescriptions')) {
+        DiagnosticsPharmacyController::listPrescriptions($pdo);
+    }
+    if ($method === 'POST' && ($path === '/api/prescriptions' || $path === '/api/pharmacy/prescriptions')) {
+        DiagnosticsPharmacyController::createPrescription($pdo);
+    }
+    if ($method === 'POST' && preg_match('#^/api/(?:prescriptions|pharmacy/prescriptions)/([^/]+)/dispense$#', $path, $m)) {
+        DiagnosticsPharmacyController::dispensePrescription($pdo, $m[1]);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/(?:prescriptions|pharmacy/prescriptions)/([^/]+)$#', $path, $m)) {
+        DiagnosticsPharmacyController::dispensePrescription($pdo, $m[1]);
+    }
+
+    // --- Notifications ---
+    if ($method === 'GET' && $path === '/api/notifications') {
+        AdminController::listNotifications($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/notifications/read-all') {
+        $u = Auth::requireAuth($pdo);
+        $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?')->execute([$u['id']]);
+        Http::json(200, ['ok' => true]);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/notifications/([^/]+)/read$#', $path, $m)) {
+        AdminController::markNotificationRead($pdo, $m[1]);
+    }
+
+    // --- Administration ---
+    if ($method === 'GET' && $path === '/api/admin/overview') {
+        AdminController::overview($pdo);
+    }
+    if ($method === 'POST' && $path === '/api/admin/staff') {
+        AdminController::createStaff($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/admin/staff/([^/]+)$#', $path, $m)) {
+        AdminController::updateStaff($pdo, $m[1]);
+    }
+    if ($method === 'POST' && $path === '/api/admin/departments') {
+        AdminController::createDepartment($pdo);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/admin/departments/([^/]+)$#', $path, $m)) {
+        AdminController::updateDepartment($pdo, $m[1]);
+    }
+    if ($method === 'PATCH' && $path === '/api/admin/settings') {
+        AdminController::updateSettings($pdo);
+    }
+    if ($method === 'GET' && $path === '/api/admin/students') {
+        AdminController::listManagedPatients($pdo);
+    }
+    if ($method === 'PATCH' && $path === '/api/admin/students') {
+        $b = Http::jsonBody();
+        $targetUid = Http::cleanString($b['user_id'] ?? '', 36);
+        if ($targetUid === '') {
+            Http::error(400, 'user_id is required.');
+        }
+        AdminController::updateManagedPatientStatus($pdo, $targetUid);
+    }
+    if ($method === 'PATCH' && preg_match('#^/api/admin/students/([^/]+)/status$#', $path, $m)) {
+        AdminController::updateManagedPatientStatus($pdo, $m[1]);
+    }
+
+    Http::error(404, 'API endpoint not found.');
+} catch (PDOException $e) {
+    error_log('[MedCore PHP PDO Error] ' . $e->getMessage());
+    Http::error(500, 'A database error occurred while processing the request.');
+} catch (Throwable $e) {
+    error_log('[MedCore PHP Error] ' . $e->getMessage());
+    Http::error(500, 'Unexpected server error.');
+}

@@ -264,7 +264,7 @@ export function NursingDashboard() {
         <button
           type="button"
           onClick={() => setActiveTab('walkin')}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
         >
           <UserPlus className="w-3.5 h-3.5" />
           <span>Register Walk-In</span>
@@ -313,17 +313,17 @@ export function NursingDashboard() {
             <div className="rounded-xl border border-sky-300 bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
                 <div>
-                  <p className="text-xs font-semibold text-[#0F4C81]">
+                  <p className="text-xs font-semibold text-[#4262FF]">
                     Nursing Triage &amp; Consultant Allocation · {selectedAppt.appointment_code}
                   </p>
-                  <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  <h2 className="text-base font-bold text-[#050038] mt-0.5">
                     {selectedAppt.patient_name} ({selectedAppt.patient_hospital_number})
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedAppt(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="text-xs font-semibold text-slate-500 hover:text-[#050038]"
                 >
                   Close Panel
                 </button>
@@ -338,7 +338,7 @@ export function NursingDashboard() {
                     required
                     value={vitalsForm.temperature_c}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, temperature_c: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -349,7 +349,7 @@ export function NursingDashboard() {
                     value={vitalsForm.blood_pressure}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, blood_pressure: e.target.value }))}
                     placeholder="120/80"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -359,7 +359,7 @@ export function NursingDashboard() {
                     required
                     value={vitalsForm.pulse_bpm}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, pulse_bpm: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -368,7 +368,7 @@ export function NursingDashboard() {
                     type="number"
                     value={vitalsForm.spo2_percent}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, spo2_percent: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -378,7 +378,7 @@ export function NursingDashboard() {
                     step="0.1"
                     value={vitalsForm.weight_kg}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, weight_kg: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -386,7 +386,7 @@ export function NursingDashboard() {
                   <select
                     value={vitalsForm.priority}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, priority: e.target.value as PriorityLevel }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     <option value="Normal">Normal</option>
                     <option value="Urgent">Urgent</option>
@@ -401,7 +401,7 @@ export function NursingDashboard() {
                     required
                     value={vitalsForm.doctor_id}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, doctor_id: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     {doctors.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -417,7 +417,7 @@ export function NursingDashboard() {
                     value={vitalsForm.triage_notes}
                     onChange={(e) => setVitalsForm((p) => ({ ...p, triage_notes: e.target.value }))}
                     placeholder="Initial observations, presenting discomfort, mobility notes..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-3">
@@ -442,9 +442,9 @@ export function NursingDashboard() {
 
           {activeTab === 'queue' && (
             <div className="space-y-6">
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-bold text-[#050038]">
                     Active Patient Check-In &amp; Consultation Queue
                   </h2>
                   <span className="text-xs text-slate-500">
@@ -479,11 +479,11 @@ export function NursingDashboard() {
                           const latestVital = vitals.find((v) => v.appointment_id === appt.id);
                           return (
                             <tr key={appt.id} className="hover:bg-slate-50/70">
-                              <td className="py-3 px-4 font-mono text-xs font-bold text-slate-900">
+                              <td className="py-3 px-4 font-mono text-xs font-bold text-[#050038]">
                                 {appt.queue_number ? `#${appt.queue_number}` : '—'}
                               </td>
                               <td className="py-3 px-4">
-                                <p className="font-semibold text-slate-900">{appt.patient_name}</p>
+                                <p className="font-semibold text-[#050038]">{appt.patient_name}</p>
                                 <p className="text-xs font-mono text-slate-500">
                                   {appt.patient_hospital_number} · {appt.appointment_code}
                                 </p>
@@ -518,7 +518,7 @@ export function NursingDashboard() {
                                   <button
                                     type="button"
                                     onClick={() => handleQuickCheckIn(appt)}
-                                    className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#0F4C81] hover:bg-sky-100"
+                                    className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#4262FF] hover:bg-sky-100"
                                   >
                                     Check In
                                   </button>
@@ -542,7 +542,7 @@ export function NursingDashboard() {
           )}
 
           {activeTab === 'appointments' && (
-            <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -559,7 +559,7 @@ export function NursingDashboard() {
                     <tr key={appt.id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4 font-mono text-xs font-semibold">{appt.appointment_code}</td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-slate-900">{appt.patient_name}</p>
+                        <p className="font-medium text-[#050038]">{appt.patient_name}</p>
                         <p className="text-xs font-mono text-slate-500">{appt.patient_hospital_number}</p>
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-700">{appt.consultation_category}</td>
@@ -586,11 +586,11 @@ export function NursingDashboard() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by name, hospital no, matric ID, or phone..."
-                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                 />
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -605,10 +605,10 @@ export function NursingDashboard() {
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {filteredPatients.map((pat) => (
                       <tr key={pat.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#0F4C81] whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#4262FF] whitespace-nowrap">
                           {pat.hospital_number}
                         </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{pat.full_name}</td>
+                        <td className="py-3 px-4 font-medium text-[#050038]">{pat.full_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {pat.patient_category}
                           {pat.matric_or_staff_id ? ` · ${pat.matric_or_staff_id}` : ''}
@@ -627,8 +627,8 @@ export function NursingDashboard() {
           )}
 
           {activeTab === 'walkin' && (
-            <div className="max-w-2xl rounded-lg border border-slate-200 bg-white p-6">
-              <h2 className="text-base font-bold text-slate-900">Register Walk-In Patient</h2>
+            <div className="max-w-2xl rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6">
+              <h2 className="text-base font-bold text-[#050038]">Register Walk-In Patient</h2>
               <p className="text-xs text-slate-500 mt-1">
                 Create a hospital file for arriving patients without prior online registration and optionally check them in immediately.
               </p>
@@ -641,7 +641,7 @@ export function NursingDashboard() {
                     required
                     value={walkInForm.full_name}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, full_name: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -651,7 +651,7 @@ export function NursingDashboard() {
                     required
                     value={walkInForm.phone}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, phone: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -659,7 +659,7 @@ export function NursingDashboard() {
                   <select
                     value={walkInForm.gender}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, gender: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -671,7 +671,7 @@ export function NursingDashboard() {
                   <select
                     value={walkInForm.patient_category}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, patient_category: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     <option value="Student">Student</option>
                     <option value="Staff">Staff</option>
@@ -685,7 +685,7 @@ export function NursingDashboard() {
                     type="text"
                     value={walkInForm.matric_or_staff_id}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, matric_or_staff_id: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -695,7 +695,7 @@ export function NursingDashboard() {
                     value={walkInForm.allergies}
                     onChange={(e) => setWalkInForm((p) => ({ ...p, allergies: e.target.value }))}
                     placeholder="None known"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -718,7 +718,7 @@ export function NursingDashboard() {
                       <select
                         value={walkInForm.department_id}
                         onChange={(e) => setWalkInForm((p) => ({ ...p, department_id: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                       >
                         {departments.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -735,7 +735,7 @@ export function NursingDashboard() {
                         value={walkInForm.reason}
                         onChange={(e) => setWalkInForm((p) => ({ ...p, reason: e.target.value }))}
                         placeholder="e.g., Acute fever and headache"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                       />
                     </div>
                   </>
@@ -745,7 +745,7 @@ export function NursingDashboard() {
                   <button
                     type="submit"
                     disabled={savingWalkIn}
-                    className="rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60"
+                    className="rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60"
                   >
                     {savingWalkIn ? 'Registering...' : 'Register Walk-In Patient'}
                   </button>

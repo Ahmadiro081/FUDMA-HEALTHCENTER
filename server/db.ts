@@ -95,6 +95,18 @@ export interface PrivilegedAccountEntry {
   created_at: string;
 }
 
+export interface DemoRequestRecord {
+  id: string;
+  facility_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  plan_tier: string;
+  deployment_mode: string;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface DatabaseState {
   users: StoredUser[];
   departments: Department[];
@@ -114,6 +126,7 @@ export interface DatabaseState {
   system_settings: SystemSettings;
   group11_student_whitelist: Group11WhitelistEntry[];
   privileged_accounts: PrivilegedAccountEntry[];
+  demo_requests: DemoRequestRecord[];
 }
 
 export function normalizeMatricNumber(value: unknown): string {
@@ -179,7 +192,7 @@ export function createGroup11WhitelistSeed(now = isoNow()): Group11WhitelistEntr
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'fudma_healthcenter.json');
+const DB_FILE = path.join(DATA_DIR, 'medcore_hms.json');
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -286,10 +299,10 @@ function createInitialSeed(): DatabaseState {
 
   const system_settings: SystemSettings = {
     id: 'set10000-0000-4000-8000-000000000001',
-    hospital_name: 'FUDMA HEALTHCENTER',
-    institution_name: 'Federal University Dutsin-Ma',
+    hospital_name: 'MedCore General Hospital',
+    institution_name: 'MedCore Healthcare Systems',
     clinic_hours: '08:00 - 18:00 (24/7 Emergency Triage)',
-    max_daily_appointments: 120,
+    max_daily_appointments: 150,
     allow_patient_cancellations: true,
     appointment_slot_minutes: 30,
     updated_at: now,
@@ -334,10 +347,11 @@ function createInitialSeed(): DatabaseState {
       system_settings,
       group11_student_whitelist: createGroup11WhitelistSeed(now),
       privileged_accounts: [],
+      demo_requests: [],
     };
   }
 
-  const defaultPassHash = hashPassword('Fudma@2026');
+  const defaultPassHash = hashPassword('MedCore@2026');
 
   const uAdminId = 'u1000000-0000-4000-8000-000000000001';
   const uDoc1Id = 'u1000000-0000-4000-8000-000000000002';
@@ -352,13 +366,13 @@ function createInitialSeed(): DatabaseState {
     {
       id: uAdminId,
       full_name: 'Alh. Ibrahim Dikko',
-      email: 'admin@fudma.edu.ng',
+      email: 'admin@medcorehms.com',
       phone: '+234 803 410 1100',
       gender: 'Male',
       date_of_birth: '1978-04-12',
-      address: 'FUDMA Healthcenter Admin Wing, Dutsin-Ma',
+      address: 'MedCore General Hospital Admin Wing',
       is_active: true,
-      role: 'admin',
+      role: 'super_admin',
       password_hash: defaultPassHash,
       created_at: now,
       updated_at: now,
@@ -366,11 +380,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uDoc1Id,
       full_name: 'Dr. Amina Bello-Sani',
-      email: 'doctor@fudma.edu.ng',
+      email: 'doctor@medcorehms.com',
       phone: '+234 806 221 4401',
       gender: 'Female',
       date_of_birth: '1984-09-18',
-      address: 'Senior Staff Quarters, FUDMA Take-Off Site',
+      address: 'Consulting Suite 1, MedCore General Hospital',
       is_active: true,
       role: 'doctor',
       password_hash: defaultPassHash,
@@ -380,11 +394,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uDoc2Id,
       full_name: 'Dr. Musa Abdullahi',
-      email: 'dr.musa@fudma.edu.ng',
+      email: 'dr.musa@medcorehms.com',
       phone: '+234 805 712 8890',
       gender: 'Male',
       date_of_birth: '1981-02-07',
-      address: 'Katsina Road Quarters, Dutsin-Ma',
+      address: 'Consulting Suite 2, MedCore General Hospital',
       is_active: true,
       role: 'doctor',
       password_hash: defaultPassHash,
@@ -394,11 +408,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uNurseId,
       full_name: 'Nurse Zainab Lawal',
-      email: 'nurse@fudma.edu.ng',
+      email: 'nurse@medcorehms.com',
       phone: '+234 803 998 3104',
       gender: 'Female',
       date_of_birth: '1989-11-23',
-      address: 'Dutsin-Ma Township',
+      address: 'Triage Station, Main Outpatient Hall',
       is_active: true,
       role: 'nurse',
       password_hash: defaultPassHash,
@@ -408,11 +422,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uLabId,
       full_name: 'MLS Yusuf Garba',
-      email: 'lab@fudma.edu.ng',
+      email: 'lab@medcorehms.com',
       phone: '+234 802 554 7721',
       gender: 'Male',
       date_of_birth: '1987-06-15',
-      address: 'Darawa Layout, Dutsin-Ma',
+      address: 'Diagnostics Wing, First Floor',
       is_active: true,
       role: 'lab',
       password_hash: defaultPassHash,
@@ -422,11 +436,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uPharmId,
       full_name: 'Pharm. Fatima Kabir',
-      email: 'pharmacy@fudma.edu.ng',
+      email: 'pharmacy@medcorehms.com',
       phone: '+234 809 332 6180',
       gender: 'Female',
       date_of_birth: '1990-01-30',
-      address: 'Hospital Road, Dutsin-Ma',
+      address: 'Dispensary Wing, Ground Floor',
       is_active: true,
       role: 'pharmacy',
       password_hash: defaultPassHash,
@@ -436,11 +450,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uPat1Id,
       full_name: 'Abubakar Sadiq Umar',
-      email: 'patient@fudma.edu.ng',
+      email: 'patient@medcorehms.com',
       phone: '+234 814 602 9912',
       gender: 'Male',
-      date_of_birth: '2003-05-14',
-      address: 'Male Hostel Block C, Room 14, FUDMA Main Campus',
+      date_of_birth: '1996-05-14',
+      address: 'Plot 14, Ahmadu Bello Way',
       is_active: true,
       role: 'patient',
       password_hash: defaultPassHash,
@@ -450,11 +464,11 @@ function createInitialSeed(): DatabaseState {
     {
       id: uPat2Id,
       full_name: 'Hauwa Aliyu Danjuma',
-      email: 'hauwa.aliyu@fudma.edu.ng',
+      email: 'hauwa.aliyu@medcorehms.com',
       phone: '+234 816 204 5109',
       gender: 'Female',
-      date_of_birth: '2004-08-21',
-      address: 'Female Hostel Block B, Room 08, FUDMA Main Campus',
+      date_of_birth: '1998-08-21',
+      address: 'No. 8 Unity Crescent, GRA',
       is_active: true,
       role: 'patient',
       password_hash: defaultPassHash,
@@ -1110,7 +1124,18 @@ function createInitialSeed(): DatabaseState {
     activity_logs,
     system_settings,
     group11_student_whitelist: createGroup11WhitelistSeed(now),
-    privileged_accounts: [],
+    privileged_accounts: [
+      {
+        id: 'priv-0001',
+        user_id: uAdminId,
+        login_username: 'HMS-ADMIN-01',
+        role: 'super_admin',
+        account_type: 'hospital_super_admin',
+        is_immutable: true,
+        created_at: now,
+      },
+    ],
+    demo_requests: [],
   };
 }
 
@@ -1136,6 +1161,10 @@ export function loadDb(): DatabaseState {
     }
     if (!Array.isArray(parsed.privileged_accounts)) {
       parsed.privileged_accounts = [];
+      dirty = true;
+    }
+    if (!Array.isArray(parsed.demo_requests)) {
+      parsed.demo_requests = [];
       dirty = true;
     }
     cachedState = parsed;

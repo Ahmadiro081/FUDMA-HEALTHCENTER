@@ -379,9 +379,9 @@ export function DoctorDashboard() {
           </div>
 
           {activeTab === 'queue' && (
-            <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-[#050038]">
                   Assigned Appointments &amp; Checked-In Waiting Queue
                 </h2>
                 <span className="text-xs text-slate-500">Select a patient to open their consultation room</span>
@@ -416,7 +416,7 @@ export function DoctorDashboard() {
                             {appt.queue_number ? `#${appt.queue_number}` : '—'}
                           </td>
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-slate-900">{appt.patient_name}</p>
+                            <p className="font-semibold text-[#050038]">{appt.patient_name}</p>
                             <p className="text-xs font-mono text-slate-500">
                               {appt.patient_hospital_number} · {appt.appointment_code}
                             </p>
@@ -444,7 +444,7 @@ export function DoctorDashboard() {
                             <button
                               type="button"
                               onClick={() => openConsultationWorkspace(appt)}
-                              className="rounded-lg bg-[#0F4C81] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap"
+                              className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
                             >
                               {appt.status === 'Completed' ? 'View Record' : 'Attend Patient'}
                             </button>
@@ -469,7 +469,7 @@ export function DoctorDashboard() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('queue')}
-                      className="rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white"
+                      className="rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white"
                     >
                       Open Waiting Queue
                     </button>
@@ -479,13 +479,13 @@ export function DoctorDashboard() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   {/* Left Column: Patient Banner, Vitals & Past History */}
                   <div className="space-y-4">
-                    <div className="rounded-lg border border-slate-200 bg-white p-5">
+                    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-xs font-mono text-[#0F4C81] font-semibold">
+                          <p className="text-xs font-mono text-[#4262FF] font-semibold">
                             {activePatient?.hospital_number} · {activeAppt.appointment_code}
                           </p>
-                          <h2 className="text-base font-bold text-slate-900 mt-0.5">{activeAppt.patient_name}</h2>
+                          <h2 className="text-base font-bold text-[#050038] mt-0.5">{activeAppt.patient_name}</h2>
                           <p className="text-xs text-slate-500 mt-0.5">
                             {activePatient?.patient_category} · {activePatient?.gender || 'N/A'} · Blood:{' '}
                             {activePatient?.blood_group || 'Unknown'} / {activePatient?.genotype || 'Unknown'}
@@ -504,27 +504,27 @@ export function DoctorDashboard() {
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 bg-white p-5">
-                      <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
+                      <h3 className="text-xs font-bold text-[#050038] uppercase tracking-wide">
                         Nursing Triage Vitals
                       </h3>
                       {activeVitals ? (
                         <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                           <div>
                             <span className="text-slate-500 block">Temperature</span>
-                            <span className="font-mono font-bold text-slate-900">{activeVitals.temperature_c} °C</span>
+                            <span className="font-mono font-bold text-[#050038]">{activeVitals.temperature_c} °C</span>
                           </div>
                           <div>
                             <span className="text-slate-500 block">Blood Pressure</span>
-                            <span className="font-mono font-bold text-slate-900">{activeVitals.blood_pressure} mmHg</span>
+                            <span className="font-mono font-bold text-[#050038]">{activeVitals.blood_pressure} mmHg</span>
                           </div>
                           <div>
                             <span className="text-slate-500 block">Pulse</span>
-                            <span className="font-mono font-bold text-slate-900">{activeVitals.pulse_bpm} bpm</span>
+                            <span className="font-mono font-bold text-[#050038]">{activeVitals.pulse_bpm} bpm</span>
                           </div>
                           <div>
                             <span className="text-slate-500 block">SpO2 / Weight</span>
-                            <span className="font-mono font-bold text-slate-900">
+                            <span className="font-mono font-bold text-[#050038]">
                               {activeVitals.spo2_percent ?? '-'}% · {activeVitals.weight_kg ?? '-'}kg
                             </span>
                           </div>
@@ -539,8 +539,8 @@ export function DoctorDashboard() {
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 bg-white p-5">
-                      <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
+                      <h3 className="text-xs font-bold text-[#050038] uppercase tracking-wide">
                         Past Consultation History ({patientHistory.length})
                       </h3>
                       {patientHistory.length === 0 ? (
@@ -549,7 +549,7 @@ export function DoctorDashboard() {
                         <div className="mt-3 space-y-3">
                           {patientHistory.map((h) => (
                             <div key={h.id} className="pb-2.5 border-b border-slate-100 last:border-0 text-xs">
-                              <p className="font-semibold text-slate-900">{h.diagnosis}</p>
+                              <p className="font-semibold text-[#050038]">{h.diagnosis}</p>
                               <p className="text-slate-500 font-mono">
                                 {new Date(h.created_at).toLocaleDateString()} · {h.doctor_name}
                               </p>
@@ -562,9 +562,9 @@ export function DoctorDashboard() {
 
                   {/* Right Column: Consultation Notes, Lab Order & Prescription Builder */}
                   <div className="lg:col-span-2 space-y-6">
-                    <form onSubmit={(e) => handleSaveConsultation(e, false)} className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+                    <form onSubmit={(e) => handleSaveConsultation(e, false)} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 className="text-sm font-bold text-slate-900">Clinical Notes &amp; Diagnosis</h3>
+                        <h3 className="text-sm font-bold text-[#050038]">Clinical Notes &amp; Diagnosis</h3>
                         {activeConsultation && <StatusBadge status={activeConsultation.status} />}
                       </div>
 
@@ -575,7 +575,7 @@ export function DoctorDashboard() {
                           required
                           value={conForm.chief_complaint}
                           onChange={(e) => setConForm((p) => ({ ...p, chief_complaint: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                         />
                       </div>
 
@@ -589,7 +589,7 @@ export function DoctorDashboard() {
                           value={conForm.clinical_observations}
                           onChange={(e) => setConForm((p) => ({ ...p, clinical_observations: e.target.value }))}
                           placeholder="Document physical examination findings, systemic review, and relevant history..."
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                         />
                       </div>
 
@@ -602,7 +602,7 @@ export function DoctorDashboard() {
                             value={conForm.diagnosis}
                             onChange={(e) => setConForm((p) => ({ ...p, diagnosis: e.target.value }))}
                             placeholder="e.g., Acute Upper Respiratory Tract Infection"
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -611,7 +611,7 @@ export function DoctorDashboard() {
                             type="date"
                             value={conForm.follow_up_date}
                             onChange={(e) => setConForm((p) => ({ ...p, follow_up_date: e.target.value }))}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -623,7 +623,7 @@ export function DoctorDashboard() {
                           value={conForm.treatment_plan}
                           onChange={(e) => setConForm((p) => ({ ...p, treatment_plan: e.target.value }))}
                           placeholder="Rest, hydration, dietary advice, medication instructions..."
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                         />
                       </div>
 
@@ -634,7 +634,7 @@ export function DoctorDashboard() {
                           value={conForm.follow_up_notes}
                           onChange={(e) => setConForm((p) => ({ ...p, follow_up_notes: e.target.value }))}
                           placeholder="e.g., Return in 5 days if fever persists."
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                         />
                       </div>
 
@@ -642,7 +642,7 @@ export function DoctorDashboard() {
                         <button
                           type="submit"
                           disabled={savingCon}
-                          className="rounded-lg border border-[#0F4C81] bg-white px-4 py-2 text-xs font-semibold text-[#0F4C81] hover:bg-sky-50"
+                          className="rounded-lg border border-[#4262FF] bg-white px-4 py-2 text-xs font-semibold text-[#4262FF] hover:bg-sky-50"
                         >
                           {savingCon ? 'Saving...' : 'Save Clinical Notes'}
                         </button>
@@ -658,9 +658,9 @@ export function DoctorDashboard() {
                     </form>
 
                     {/* Order Laboratory Investigation */}
-                    <form onSubmit={handleOrderLab} className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+                    <form onSubmit={handleOrderLab} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 className="text-sm font-bold text-slate-900">Request Laboratory Investigation</h3>
+                        <h3 className="text-sm font-bold text-[#050038]">Request Laboratory Investigation</h3>
                         <FlaskConical className="w-4 h-4 text-[#0D9488]" />
                       </div>
                       {!activeConsultation && (
@@ -676,7 +676,7 @@ export function DoctorDashboard() {
                             value={labDraft.test_name}
                             onChange={(e) => setLabDraft((p) => ({ ...p, test_name: e.target.value }))}
                             placeholder="e.g., Full Blood Count (FBC) & Malaria Parasite"
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -721,7 +721,7 @@ export function DoctorDashboard() {
                         <button
                           type="submit"
                           disabled={orderingLab || !activeConsultation}
-                          className="rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-50"
+                          className="rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-50"
                         >
                           {orderingLab ? 'Submitting Request...' : 'Send Lab Request'}
                         </button>
@@ -729,9 +729,9 @@ export function DoctorDashboard() {
                     </form>
 
                     {/* Prescribe Medications */}
-                    <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+                    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 className="text-sm font-bold text-slate-900">Prescribe Medications</h3>
+                        <h3 className="text-sm font-bold text-[#050038]">Prescribe Medications</h3>
                         <button
                           type="button"
                           onClick={addRxRow}
@@ -837,7 +837,7 @@ export function DoctorDashboard() {
                               type="button"
                               disabled={issuingRx || !activeConsultation}
                               onClick={handleIssuePrescription}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-50"
                             >
                               <Pill className="w-3.5 h-3.5" />
                               <span>{issuingRx ? 'Issuing Prescription...' : 'Send Prescription to Pharmacy'}</span>
@@ -854,7 +854,7 @@ export function DoctorDashboard() {
 
           {activeTab === 'labs' && (
             <div className="space-y-4">
-              <h2 className="text-base font-bold text-slate-900">Laboratory Investigations &amp; Submitted Results</h2>
+              <h2 className="text-base font-bold text-[#050038]">Laboratory Investigations &amp; Submitted Results</h2>
               {labRequests.length === 0 ? (
                 <EmptyState
                   icon={<FlaskConical className="w-5 h-5" />}
@@ -864,13 +864,13 @@ export function DoctorDashboard() {
               ) : (
                 <div className="space-y-3">
                   {labRequests.map((lab) => (
-                    <div key={lab.id} className="rounded-lg border border-slate-200 bg-white p-5">
+                    <div key={lab.id} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="text-xs font-mono text-slate-500">
                             {lab.request_code} · {lab.patient_name} ({lab.patient_hospital_number}) · {lab.urgency}
                           </p>
-                          <h3 className="text-sm font-bold text-slate-900 mt-0.5">{lab.test_name}</h3>
+                          <h3 className="text-sm font-bold text-[#050038] mt-0.5">{lab.test_name}</h3>
                         </div>
                         <div className="flex items-center gap-2">
                           <StatusBadge status={lab.status} />
@@ -889,7 +889,7 @@ export function DoctorDashboard() {
                         <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                           <div>
                             <span className="font-semibold text-slate-500 block">Findings</span>
-                            <span className="text-slate-900 font-medium">{lab.result.findings}</span>
+                            <span className="text-[#050038] font-medium">{lab.result.findings}</span>
                           </div>
                           <div>
                             <span className="font-semibold text-slate-500 block">Numeric / Reference</span>
@@ -912,9 +912,9 @@ export function DoctorDashboard() {
 
           {activeTab === 'history' && (
             <div className="space-y-6">
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <div className="px-5 py-4 border-b border-slate-200">
-                  <h2 className="text-sm font-bold text-slate-900">Consultations &amp; Follow-Up Schedule</h2>
+                  <h2 className="text-sm font-bold text-[#050038]">Consultations &amp; Follow-Up Schedule</h2>
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -930,7 +930,7 @@ export function DoctorDashboard() {
                     {consultations.map((c) => (
                       <tr key={c.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4 font-mono text-xs">{c.appointment_code}</td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{c.patient_name}</td>
+                        <td className="py-3 px-4 font-medium text-[#050038]">{c.patient_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-700">{c.diagnosis}</td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-600">
                           {c.follow_up_date || 'None'}
@@ -944,9 +944,9 @@ export function DoctorDashboard() {
                 </table>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <div className="px-5 py-4 border-b border-slate-200">
-                  <h2 className="text-sm font-bold text-slate-900">Recent Prescriptions Issued</h2>
+                  <h2 className="text-sm font-bold text-[#050038]">Recent Prescriptions Issued</h2>
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -961,7 +961,7 @@ export function DoctorDashboard() {
                     {prescriptions.map((rx) => (
                       <tr key={rx.id}>
                         <td className="py-3 px-4 font-mono text-xs font-semibold">{rx.prescription_code}</td>
-                        <td className="py-3 px-4 text-sm text-slate-900">{rx.patient_name}</td>
+                        <td className="py-3 px-4 text-sm text-[#050038]">{rx.patient_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {rx.items.map((i) => i.medication_name).join(', ')}
                         </td>

@@ -190,14 +190,14 @@ export function LabDashboard() {
                   <p className="text-xs font-mono font-semibold text-[#0D9488]">
                     Submit Diagnostic Report · {selectedRequest.request_code}
                   </p>
-                  <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  <h2 className="text-base font-bold text-[#050038] mt-0.5">
                     {selectedRequest.test_name} — {selectedRequest.patient_name} ({selectedRequest.patient_hospital_number})
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedRequest(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="text-xs font-semibold text-slate-500 hover:text-[#050038]"
                 >
                   Close
                 </button>
@@ -212,7 +212,7 @@ export function LabDashboard() {
                     value={resultForm.findings}
                     onChange={(e) => setResultForm((p) => ({ ...p, findings: e.target.value }))}
                     placeholder="Detailed microscopy, hematology, or biochemical findings..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -292,7 +292,7 @@ export function LabDashboard() {
                       type="button"
                       onClick={() => setStatusFilter(s)}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                        statusFilter === s ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        statusFilter === s ? 'bg-white text-[#050038] shadow-sm' : 'text-slate-600 hover:text-[#050038]'
                       }`}
                     >
                       {s === 'all' ? 'All' : s}
@@ -307,7 +307,7 @@ export function LabDashboard() {
                     description="Consultant lab orders will appear here in real time."
                   />
                 ) : (
-                  <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+                  <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -324,11 +324,11 @@ export function LabDashboard() {
                           <tr key={req.id} className="hover:bg-slate-50/70">
                             <td className="py-3 px-4 font-mono text-xs font-semibold">{req.request_code}</td>
                             <td className="py-3 px-4">
-                              <p className="font-semibold text-slate-900">{req.patient_name}</p>
+                              <p className="font-semibold text-[#050038]">{req.patient_name}</p>
                               <p className="text-xs font-mono text-slate-500">{req.patient_hospital_number}</p>
                             </td>
                             <td className="py-3 px-4">
-                              <p className="text-sm font-medium text-slate-900">{req.test_name}</p>
+                              <p className="text-sm font-medium text-[#050038]">{req.test_name}</p>
                               <p className="text-xs text-slate-500">{req.test_category}</p>
                             </td>
                             <td className="py-3 px-4">
@@ -342,7 +342,7 @@ export function LabDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => handleAdvanceStatus(req, 'Sample Collected')}
-                                  className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
+                                  className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#4262FF]"
                                 >
                                   Collect Sample
                                 </button>
@@ -351,7 +351,7 @@ export function LabDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => handleAdvanceStatus(req, 'Processing')}
-                                  className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
+                                  className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#4262FF]"
                                 >
                                   Start Processing
                                 </button>
@@ -374,8 +374,8 @@ export function LabDashboard() {
                 )}
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5">
-                <h3 className="text-sm font-bold text-slate-900">Laboratory Workload by Stage</h3>
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
+                <h3 className="text-sm font-bold text-[#050038]">Laboratory Workload by Stage</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Distribution of diagnostic requests</p>
                 <div className="h-64 mt-4">
                   <ResponsiveContainer width="100%" height="100%">
@@ -397,17 +397,17 @@ export function LabDashboard() {
               {requests
                 .filter((r) => r.result)
                 .map((r) => (
-                  <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-5">
+                  <div key={r.id} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                       <div>
-                        <span className="font-mono text-xs font-semibold text-slate-900">{r.request_code}</span>
+                        <span className="font-mono text-xs font-semibold text-[#050038]">{r.request_code}</span>
                         <span className="text-xs text-slate-500 ml-2">
                           {r.patient_name} ({r.patient_hospital_number}) · Ordered by {r.doctor_name}
                         </span>
                       </div>
                       <StatusBadge status={r.status} />
                     </div>
-                    <p className="mt-2 text-sm font-bold text-slate-900">{r.test_name}</p>
+                    <p className="mt-2 text-sm font-bold text-[#050038]">{r.test_name}</p>
                     <p className="mt-1 text-sm text-slate-700">{r.result?.findings}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-slate-500 font-mono">
                       <span>Value: {r.result?.numeric_value || '—'}</span>

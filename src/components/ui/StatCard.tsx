@@ -11,25 +11,29 @@ interface StatCardProps {
 export function StatCard({ label, value, hint, icon, accent = 'blue' }: StatCardProps) {
   const iconBg =
     accent === 'teal'
-      ? 'bg-teal-50 text-teal-700 border-teal-100'
+      ? 'bg-[#E6FAF2] text-[#059669] border-[#059669]/20'
       : accent === 'amber'
-        ? 'bg-amber-50 text-amber-700 border-amber-100'
+        ? 'bg-[#FFF5C2] text-[#050038] border-[#EAB308]/35'
         : accent === 'emerald'
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+          ? 'bg-[#D1FAE5] text-[#047857] border-[#059669]/25'
           : accent === 'red'
-            ? 'bg-red-50 text-red-700 border-red-100'
-            : 'bg-sky-50 text-sky-800 border-sky-100';
+            ? 'bg-[#FFE4E6] text-[#BE123C] border-[#E11D48]/25'
+            : 'bg-[#E8F1FF] text-[#4262FF] border-[#4262FF]/20';
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5 flex items-start justify-between gap-4">
+    <div className="miro-card-subtle p-5 flex items-start justify-between gap-4 transition-shadow hover:shadow-[0_8px_24px_rgba(5,0,56,0.07)]">
       <div className="min-w-0">
-        <p className="text-xs font-medium text-slate-500 truncate">{label}</p>
-        <p className="mt-1.5 text-2xl font-bold text-slate-900 font-mono tabular-nums tracking-tight">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#050038]/55 truncate">
+          {label}
+        </p>
+        <p className="mt-2 text-2xl font-extrabold text-[#050038] font-mono tabular-nums tracking-tight">
           {value}
         </p>
-        {hint && <p className="mt-1 text-xs text-slate-500 truncate">{hint}</p>}
+        {hint && <p className="mt-1 text-xs text-[#050038]/60 truncate">{hint}</p>}
       </div>
-      <div className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${iconBg}`}>
+      <div
+        className={`w-11 h-11 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 ${iconBg}`}
+      >
         {icon}
       </div>
     </div>

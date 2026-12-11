@@ -355,15 +355,15 @@ export function StudentManagementPage() {
           <button
             type="button"
             onClick={() => setViewTab('bulk')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#0F4C81]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#4262FF]" />
             <span>Bulk Import</span>
           </button>
           <button
             type="button"
             onClick={() => setViewTab('register')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Register Student</span>
@@ -430,8 +430,8 @@ export function StudentManagementPage() {
               onClick={() => setViewTab('directory')}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 viewTab === 'directory'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#050038] shadow-xs'
+                  : 'text-slate-600 hover:text-[#050038]'
               }`}
             >
               Student Directory ({students.length})
@@ -441,8 +441,8 @@ export function StudentManagementPage() {
               onClick={() => setViewTab('register')}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 viewTab === 'register'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#050038] shadow-xs'
+                  : 'text-slate-600 hover:text-[#050038]'
               }`}
             >
               Individual Registration
@@ -452,8 +452,8 @@ export function StudentManagementPage() {
               onClick={() => setViewTab('bulk')}
               className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 viewTab === 'bulk'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#050038] shadow-xs'
+                  : 'text-slate-600 hover:text-[#050038]'
               }`}
             >
               Bulk Import (CSV / Excel)
@@ -475,7 +475,7 @@ export function StudentManagementPage() {
         {viewTab === 'directory' && (
           <div className="space-y-4">
             {/* Search & Filters */}
-            <div className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
               <div className="md:col-span-5 relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -484,7 +484,7 @@ export function StudentManagementPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search name, matriculation no, email, or hospital no..."
                   aria-label="Search students"
-                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-[#050038] placeholder:text-slate-400 focus:border-[#2D4BE0] focus:outline-none"
                 />
               </div>
 
@@ -493,7 +493,7 @@ export function StudentManagementPage() {
                   value={departmentFilter}
                   onChange={(e) => setDepartmentFilter(e.target.value)}
                   aria-label="Filter by department"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#050038] focus:border-[#2D4BE0] focus:outline-none"
                 >
                   <option value="all">All Departments</option>
                   {departmentOptions.map((dept) => (
@@ -513,8 +513,8 @@ export function StudentManagementPage() {
                       onClick={() => setStatusFilter(statusOpt)}
                       className={`flex-1 md:flex-none px-3 py-1 rounded-md text-xs font-semibold capitalize transition-colors ${
                         statusFilter === statusOpt
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#050038] shadow-xs'
+                          : 'text-slate-600 hover:text-[#050038]'
                       }`}
                     >
                       {statusOpt}
@@ -533,7 +533,7 @@ export function StudentManagementPage() {
                 description="Try clearing your search or department filter, or register a new student."
               />
             ) : (
-              <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+              <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -549,7 +549,7 @@ export function StudentManagementPage() {
                     {filteredStudents.map((stu) => (
                       <tr key={stu.patient_id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
-                          <p className="font-semibold text-slate-900">{stu.full_name}</p>
+                          <p className="font-semibold text-[#050038]">{stu.full_name}</p>
                           <p className="text-xs text-slate-500">
                             {stu.department || 'Unspecified Department'}
                             {stu.blood_group && stu.blood_group !== 'Unknown'
@@ -557,13 +557,13 @@ export function StudentManagementPage() {
                               : ''}
                           </p>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#050038] whitespace-nowrap">
                           {stu.matric_number || '—'}
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-slate-600">
                           {stu.email || 'Walk-in record'}
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#0F4C81] whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#4262FF] whitespace-nowrap">
                           {stu.hospital_number}
                         </td>
                         <td className="py-3 px-4">
@@ -580,7 +580,7 @@ export function StudentManagementPage() {
                               onClick={() => setDetailPatientId(stu.patient_id)}
                               className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#0F4C81]" />
+                              <Eye className="w-3.5 h-3.5 text-[#4262FF]" />
                               <span>View</span>
                             </button>
                             <button
@@ -656,11 +656,11 @@ export function StudentManagementPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-emerald-200 bg-white p-3.5 text-xs">
                   <div>
                     <span className="text-slate-500 block">Matriculation Number (Login)</span>
-                    <span className="font-mono font-bold text-slate-900">{handoff.matric_number}</span>
+                    <span className="font-mono font-bold text-[#050038]">{handoff.matric_number}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Hospital Number</span>
-                    <span className="font-mono font-bold text-[#0F4C81]">{handoff.hospital_number}</span>
+                    <span className="font-mono font-bold text-[#4262FF]">{handoff.hospital_number}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Student Email</span>
@@ -669,13 +669,13 @@ export function StudentManagementPage() {
                   <div>
                     <span className="text-slate-500 block">Assigned Unique Password</span>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="font-mono font-bold text-slate-900">
+                      <span className="font-mono font-bold text-[#050038]">
                         {revealHandoffPass ? handoff.password : '••••••••••••'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setRevealHandoffPass((v) => !v)}
-                        className="text-[#0369A1] hover:underline font-semibold"
+                        className="text-[#2D4BE0] hover:underline font-semibold"
                       >
                         {revealHandoffPass ? 'Hide' : 'Show'}
                       </button>
@@ -698,18 +698,18 @@ export function StudentManagementPage() {
 
             <form
               onSubmit={handleCreateSubmit}
-              className="rounded-lg border border-slate-200 bg-white p-6 space-y-5"
+              className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">
+                  <h2 className="text-base font-bold text-[#050038]">
                     Individual Student Registration &amp; Portal Sync
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Creates the student across Supabase Auth, Profiles, User Roles, Clinical Patients, and Group 11 Whitelist.
+                    Provisions the portal account, assigns the patient role, and creates the synchronized clinical medical record file.
                   </p>
                 </div>
-                <GraduationCap className="w-5 h-5 text-[#0F4C81] shrink-0" />
+                <GraduationCap className="w-5 h-5 text-[#4262FF] shrink-0" />
               </div>
 
               {formError && (
@@ -736,7 +736,7 @@ export function StudentManagementPage() {
                     placeholder="e.g., Aisha Bello Musa"
                     value={form.full_name}
                     onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -753,7 +753,7 @@ export function StudentManagementPage() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, matric_number: e.target.value.toUpperCase() }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -768,7 +768,7 @@ export function StudentManagementPage() {
                     placeholder="Select or enter department"
                     value={form.department}
                     onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                   <datalist id="reg-fudma-departments-list">
                     {FUDMA_DEPARTMENTS.map((dept) => (
@@ -788,7 +788,7 @@ export function StudentManagementPage() {
                     placeholder="student@fudma.edu.ng"
                     value={form.email}
                     onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -800,7 +800,7 @@ export function StudentManagementPage() {
                     <button
                       type="button"
                       onClick={handleGeneratePassword}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0369A1] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D4BE0] hover:underline"
                     >
                       <RefreshCw className="w-3 h-3" />
                       <span>Generate Unique</span>
@@ -816,7 +816,7 @@ export function StudentManagementPage() {
                       placeholder="Assign unique password (min 6 chars)"
                       value={form.password}
                       onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -839,7 +839,7 @@ export function StudentManagementPage() {
                     placeholder="+234 800 000 0000"
                     value={form.phone}
                     onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -856,7 +856,7 @@ export function StudentManagementPage() {
                         gender: e.target.value as '' | 'Male' | 'Female' | 'Other',
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     <option value="">Unspecified</option>
                     <option value="Male">Male</option>
@@ -874,7 +874,7 @@ export function StudentManagementPage() {
                     type="date"
                     value={form.date_of_birth}
                     onChange={(e) => setForm((p) => ({ ...p, date_of_birth: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -888,7 +888,7 @@ export function StudentManagementPage() {
                     placeholder="Hostel or residential address"
                     value={form.address}
                     onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -900,7 +900,7 @@ export function StudentManagementPage() {
                     id="reg-stu-blood"
                     value={form.blood_group}
                     onChange={(e) => setForm((p) => ({ ...p, blood_group: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     {BLOOD_GROUPS.map((bg) => (
                       <option key={bg} value={bg}>
@@ -918,7 +918,7 @@ export function StudentManagementPage() {
                     id="reg-stu-genotype"
                     value={form.genotype}
                     onChange={(e) => setForm((p) => ({ ...p, genotype: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                   >
                     {GENOTYPES.map((gt) => (
                       <option key={gt} value={gt}>
@@ -938,7 +938,7 @@ export function StudentManagementPage() {
                     placeholder="None reported"
                     value={form.allergies}
                     onChange={(e) => setForm((p) => ({ ...p, allergies: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -954,7 +954,7 @@ export function StudentManagementPage() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, emergency_contact_name: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
 
@@ -970,7 +970,7 @@ export function StudentManagementPage() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, emergency_contact_phone: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
                   />
                 </div>
               </div>
@@ -979,7 +979,7 @@ export function StudentManagementPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60"
                 >
                   <GraduationCap className="w-4 h-4" />
                   <span>{submitting ? 'Registering & Syncing...' : 'Register Student Account'}</span>
@@ -1042,7 +1042,7 @@ export function StudentManagementPage() {
                 )}
               </div>
               <div>
-                <h3 id="toggle-student-title" className="text-sm font-bold text-slate-900">
+                <h3 id="toggle-student-title" className="text-sm font-bold text-[#050038]">
                   {confirmToggleStudent.is_active
                     ? 'Deactivate Student Account?'
                     : 'Reactivate Student Account?'}

@@ -371,10 +371,10 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
   return (
     <div className="space-y-6">
       {/* Upload & Template Card */}
-      <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Bulk Student Import (CSV / Excel)</h2>
+            <h2 className="text-base font-bold text-[#050038]">Bulk Student Import (CSV / Excel)</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Upload a <span className="font-mono">.csv</span>, <span className="font-mono">.xlsx</span>, or{' '}
               <span className="font-mono">.xls</span> file (up to 250 students per batch). Every row is
@@ -386,7 +386,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
             onClick={handleDownloadTemplate}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5 text-[#0F4C81]" />
+            <Download className="w-3.5 h-3.5 text-[#4262FF]" />
             <span>Download CSV Template</span>
           </button>
         </div>
@@ -402,11 +402,11 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
         )}
 
         <div className="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50/70 p-6 text-center space-y-3">
-          <div className="mx-auto w-11 h-11 rounded-lg bg-sky-50 border border-sky-200 text-[#0F4C81] flex items-center justify-center">
+          <div className="mx-auto w-11 h-11 rounded-lg bg-sky-50 border border-sky-200 text-[#4262FF] flex items-center justify-center">
             <FileSpreadsheet className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-[#050038]">
               {fileName ? `Selected file: ${fileName}` : 'Select a CSV or Excel student roster'}
             </p>
             <p className="text-xs text-slate-500">
@@ -417,7 +417,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               <span>{validating ? 'Parsing & Validating...' : 'Choose CSV / Excel File'}</span>
               <input
@@ -446,20 +446,20 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
 
       {/* Validation Loading */}
       {validating && (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 flex items-center justify-center gap-3 text-sm text-slate-600">
-          <Loader2 className="w-5 h-5 animate-spin text-[#0F4C81]" />
+        <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-8 flex items-center justify-center gap-3 text-sm text-slate-600">
+          <Loader2 className="w-5 h-5 animate-spin text-[#4262FF]" />
           <span>Validating records and checking database for duplicate matriculation numbers and emails...</span>
         </div>
       )}
 
       {/* Pre-Save Preview Section */}
       {!validating && previewRows.length > 0 && !importSummary && (
-        <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+        <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Pre-Import Validation Preview</h3>
+              <h3 className="text-sm font-bold text-[#050038]">Pre-Import Validation Preview</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Review detected records before writing to Supabase Auth, profiles, patients, and whitelist. Duplicate or invalid rows are automatically skipped and will never overwrite existing accounts.
+                Review detected records before writing to the hospital users and clinical patient tables. Duplicate or invalid rows are automatically skipped and will never overwrite existing accounts.
               </p>
             </div>
             <button
@@ -485,7 +485,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <span className="text-[11px] font-medium text-slate-500 block">Total Rows Parsed</span>
-              <span className="text-xl font-bold font-mono text-slate-900">{previewCounts.total}</span>
+              <span className="text-xl font-bold font-mono text-[#050038]">{previewCounts.total}</span>
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
               <span className="text-[11px] font-medium text-emerald-700 block">Ready to Create</span>
@@ -509,8 +509,8 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
                 onClick={() => setPreviewFilter(tab)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold capitalize transition-colors ${
                   previewFilter === tab
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#050038] shadow-xs'
+                    : 'text-slate-600 hover:text-[#050038]'
                 }`}
               >
                 {tab}
@@ -535,7 +535,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
                 {filteredPreviewRows.map((row) => (
                   <tr key={row.row_number} className="hover:bg-slate-50/70">
                     <td className="py-2.5 px-3 font-mono text-slate-500">#{row.row_number}</td>
-                    <td className="py-2.5 px-3 font-semibold text-slate-900">
+                    <td className="py-2.5 px-3 font-semibold text-[#050038]">
                       {row.normalized.full_name || '—'}
                     </td>
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-800 whitespace-nowrap">
@@ -582,10 +582,10 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
 
       {/* Post-Import Row-Level Success / Failure Report */}
       {importSummary && (
-        <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+        <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Bulk Import Execution Report</h3>
+              <h3 className="text-sm font-bold text-[#050038]">Bulk Import Execution Report</h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Download the import report CSV immediately if you need to distribute auto-generated temporary passwords to newly provisioned students.
               </p>
@@ -593,7 +593,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
             <button
               type="button"
               onClick={handleDownloadImportReport}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download Report &amp; Credentials CSV</span>
@@ -603,7 +603,7 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <span className="text-[11px] font-medium text-slate-500 block">Processed Rows</span>
-              <span className="text-xl font-bold font-mono text-slate-900">{importSummary.total}</span>
+              <span className="text-xl font-bold font-mono text-[#050038]">{importSummary.total}</span>
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
               <span className="text-[11px] font-medium text-emerald-700 block">Accounts Created</span>
@@ -638,13 +638,13 @@ export function BulkStudentImportPanel({ onImportComplete }: BulkStudentImportPa
                   <tr key={`${item.row_number}-${item.matric_number}`} className="hover:bg-slate-50/70">
                     <td className="py-2.5 px-3 font-mono text-slate-500">#{item.row_number}</td>
                     <td className="py-2.5 px-3">
-                      <p className="font-semibold text-slate-900">{item.full_name || '—'}</p>
+                      <p className="font-semibold text-[#050038]">{item.full_name || '—'}</p>
                       <p className="font-mono text-[11px] text-slate-500">{item.email || '—'}</p>
                     </td>
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-800 whitespace-nowrap">
                       {item.matric_number || '—'}
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-[#0F4C81] whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-mono font-semibold text-[#4262FF] whitespace-nowrap">
                       {item.hospital_number || '—'}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">

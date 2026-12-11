@@ -1,5 +1,3 @@
-import { hasAnySupabaseConfig, isSupabaseConfigured } from './supabase';
-import { supabaseApi } from './supabaseApi';
 import type {
   ActivityLog,
   AdminOverviewStats,
@@ -13,7 +11,6 @@ import type {
   Department,
   DoctorRecord,
   LaboratoryRequest,
-  MatricVerificationResult,
   Medication,
   PatientRecord,
   PatientVital,
@@ -26,51 +23,27 @@ import type {
   UserRole,
 } from '../types/hospital';
 
-const TOKEN_STORAGE_KEY = 'fudma_hc_token';
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+// Keep authentication Bearer token strictly in JavaScript memory (never localStorage or sessionStorage).
+let inMemoryAuthToken: string | null = null;
 
 export function getStoredToken(): string | null {
-  if (isSupabaseConfigured()) {
-    return null;
-  }
-  try {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return inMemoryAuthToken;
 }
 
 export function setStoredToken(token: string | null): void {
+  inMemoryAuthToken = token;
+  // Clean up any legacy storage entries from previous builds
   try {
-    if (token && !isSupabaseConfigured()) {
-      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-    // Always purge any legacy localStorage token from prior sessions
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem('fudma_hc_token');
+    localStorage.removeItem('fudma_hc_token');
   } catch {
-    // Ignore storage errors in restricted contexts
+    // Ignore restricted storage contexts
   }
 }
 
-function assertLocalDevAllowed(): void {
-  if (isSupabaseConfigured()) {
-    throw new Error('Express local API is bypassed while Supabase backend is active.');
-  }
-  if (hasAnySupabaseConfig()) {
-    throw new Error(
-      'Incomplete Supabase configuration detected. Set both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY; local JSON fallback is disabled.'
-    );
-  }
-  if (import.meta.env.PROD) {
-    throw new Error(
-      'Production Supabase configuration missing. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY; local JSON fallback is disabled in production.'
-    );
-  }
-}
-
-async function localRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  assertLocalDevAllowed();
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -80,10 +53,10 @@ async function localRequest<T>(path: string, options: RequestInit = {}): Promise
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
+  const targetUrl = `${API_BASE_URL}${path}`;
+  const res = await fetch(targetUrl, {
     ...options,
     headers,
-    credentials: 'include',
   });
 
   const contentType = res.headers.get('content-type') || '';
@@ -118,20 +91,8 @@ async function localRequest<T>(path: string, options: RequestInit = {}): Promise
 
 export const api = {
   auth: {
-    verifyMatric: (matricNumber: string): Promise<MatricVerificationResult> =>
-      isSupabaseConfigured()
-        ? supabaseApi.auth.verifyMatric(matricNumber)
-        : localRequest<MatricVerificationResult>('/api/auth/verify-matric', {
-            method: 'POST',
-            body: JSON.stringify({ matric_number: matricNumber }),
-          }),
-    register: (payload: Record<string, unknown>) =>
-      localRequest<{ token: string; user: AuthUser }>('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
     login: (identifier: string, password: string, adminOnly = false) =>
-      localRequest<{ token: string; user: AuthUser }>('/api/auth/login', {
+      request<{ token: string; user: AuthUser }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           identifier,
@@ -140,257 +101,174 @@ export const api = {
           ...(adminOnly ? { admin_only: true } : {}),
         }),
       }),
-    logout: () => localRequest<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
-    me: () => localRequest<{ user: AuthUser }>('/api/auth/me'),
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    me: () => request<{ user: AuthUser }>('/api/auth/me'),
   },
   reference: {
-    departments: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.reference.departments()
-        : localRequest<{ departments: Department[] }>('/api/departments'),
-    doctors: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.reference.doctors()
-        : localRequest<{ doctors: DoctorRecord[] }>('/api/doctors'),
-    publicSettings: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.reference.publicSettings()
-        : localRequest<{ settings: SystemSettings }>('/api/settings/public'),
+    departments: () => request<{ departments: Department[] }>('/api/departments'),
+    doctors: () => request<{ doctors: DoctorRecord[] }>('/api/doctors'),
+    publicSettings: () => request<{ settings: SystemSettings }>('/api/settings/public'),
   },
   patients: {
     list: (q?: string) =>
-      isSupabaseConfigured()
-        ? supabaseApi.patients.list(q)
-        : localRequest<{ patients: PatientRecord[] }>(`/api/patients${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+      request<{ patients: PatientRecord[] }>(
+        `/api/patients${q ? `?q=${encodeURIComponent(q)}` : ''}`
+      ),
     createWalkIn: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.patients.createWalkIn(payload)
-        : localRequest<{ patient: PatientRecord }>('/api/patients/walk-in', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ patient: PatientRecord }>('/api/patients/walk-in', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     update: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.patients.update(id, payload)
-        : localRequest<{ patient: PatientRecord }>(`/api/patients/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ patient: PatientRecord }>(`/api/patients/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
   },
   appointments: {
-    list: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.appointments.list()
-        : localRequest<{ appointments: Appointment[] }>('/api/appointments'),
+    list: () => request<{ appointments: Appointment[] }>('/api/appointments'),
     create: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.appointments.create(payload)
-        : localRequest<{ appointment: Appointment }>('/api/appointments', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ appointment: Appointment }>('/api/appointments', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     update: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.appointments.update(id, payload)
-        : localRequest<{ appointment: Appointment }>(`/api/appointments/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ appointment: Appointment }>(`/api/appointments/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
   },
   vitals: {
     list: (patientId?: string) =>
-      isSupabaseConfigured()
-        ? supabaseApi.vitals.list(patientId)
-        : localRequest<{ vitals: PatientVital[] }>(
-            `/api/vitals${patientId ? `?patient_id=${encodeURIComponent(patientId)}` : ''}`
-          ),
+      request<{ vitals: PatientVital[] }>(
+        `/api/vitals${patientId ? `?patient_id=${encodeURIComponent(patientId)}` : ''}`
+      ),
     create: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.vitals.create(payload)
-        : localRequest<{ vital: PatientVital; appointment: Appointment }>('/api/vitals', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ vital: PatientVital; appointment: Appointment }>('/api/vitals', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
   },
   consultations: {
-    list: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.consultations.list()
-        : localRequest<{ consultations: Consultation[] }>('/api/consultations'),
+    list: () => request<{ consultations: Consultation[] }>('/api/consultations'),
     save: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.consultations.save(payload)
-        : localRequest<{ consultation: Consultation }>('/api/consultations', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ consultation: Consultation }>('/api/consultations', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
   },
   laboratory: {
-    list: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.laboratory.list()
-        : localRequest<{ requests: LaboratoryRequest[] }>('/api/laboratory/requests'),
+    list: () => request<{ requests: LaboratoryRequest[] }>('/api/laboratory/requests'),
     create: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.laboratory.create(payload)
-        : localRequest<{ request: LaboratoryRequest }>('/api/laboratory/requests', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ request: LaboratoryRequest }>('/api/laboratory/requests', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     update: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.laboratory.update(id, payload)
-        : localRequest<{ request: LaboratoryRequest }>(`/api/laboratory/requests/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ request: LaboratoryRequest }>(`/api/laboratory/requests/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
   },
   pharmacy: {
-    medications: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.medications()
-        : localRequest<{ medications: Medication[] }>('/api/pharmacy/medications'),
+    medications: () => request<{ medications: Medication[] }>('/api/pharmacy/medications'),
     addMedication: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.addMedication(payload)
-        : localRequest<{ medication: Medication }>('/api/pharmacy/medications', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ medication: Medication }>('/api/pharmacy/medications', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     updateMedication: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.updateMedication(id, payload)
-        : localRequest<{ medication: Medication }>(`/api/pharmacy/medications/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
-    prescriptions: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.prescriptions()
-        : localRequest<{ prescriptions: Prescription[] }>('/api/pharmacy/prescriptions'),
+      request<{ medication: Medication }>(`/api/pharmacy/medications/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    prescriptions: () => request<{ prescriptions: Prescription[] }>('/api/pharmacy/prescriptions'),
     createPrescription: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.createPrescription(payload)
-        : localRequest<{ prescription: Prescription }>('/api/pharmacy/prescriptions', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ prescription: Prescription }>('/api/pharmacy/prescriptions', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     updatePrescription: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.pharmacy.updatePrescription(id, payload)
-        : localRequest<{ prescription: Prescription }>(`/api/pharmacy/prescriptions/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ prescription: Prescription }>(`/api/pharmacy/prescriptions/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
   },
   notifications: {
-    list: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.notifications.list()
-        : localRequest<{ notifications: AppNotification[] }>('/api/notifications'),
+    list: () => request<{ notifications: AppNotification[] }>('/api/notifications'),
     markRead: (id: string) =>
-      isSupabaseConfigured()
-        ? supabaseApi.notifications.markRead(id)
-        : localRequest<{ ok: boolean }>(`/api/notifications/${id}/read`, { method: 'PATCH' }),
+      request<{ ok: boolean }>(`/api/notifications/${id}/read`, { method: 'PATCH' }),
     markAllRead: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.notifications.markAllRead()
-        : localRequest<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
+      request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
   },
   admin: {
     overview: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.overview()
-        : localRequest<{
-            stats: AdminOverviewStats;
-            staff: StaffAccountSummary[];
-            students: StudentAccountSummary[];
-            departments: Department[];
-            activity_logs: ActivityLog[];
-            settings: SystemSettings;
-          }>('/api/admin/overview'),
+      request<{
+        stats: AdminOverviewStats;
+        staff: StaffAccountSummary[];
+        students: StudentAccountSummary[];
+        departments: Department[];
+        activity_logs: ActivityLog[];
+        settings: SystemSettings;
+      }>('/api/admin/overview'),
     createStaff: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.createStaff(payload)
-        : localRequest<{ ok: boolean }>('/api/admin/staff', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ ok: boolean }>('/api/admin/staff', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     listStudents: () =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.listStudents()
-        : localRequest<{
-            students: StudentAccountSummary[];
-            stats: { total_students: number; active_students: number; inactive_students: number };
-          }>('/api/admin/students'),
+      request<{
+        students: StudentAccountSummary[];
+        stats: { total_students: number; active_students: number; inactive_students: number };
+      }>('/api/admin/students'),
     getStudentDetail: (patientId: string) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.getStudentDetail(patientId)
-        : localRequest<{ student: StudentDetailRecord }>(
-            `/api/admin/students?patient_id=${encodeURIComponent(patientId)}`
-          ),
+      request<{ student: StudentDetailRecord }>(
+        `/api/admin/students?patient_id=${encodeURIComponent(patientId)}`
+      ),
     createStudent: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.createStudent(payload)
-        : localRequest<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     updateStudent: (payload: UpdateStudentPayload) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.updateStudent(payload)
-        : localRequest<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          }),
+      request<{ ok: boolean; student: StudentAccountSummary }>('/api/admin/students', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
     updateStudentStatus: (userId: string, isActive: boolean) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.updateStudentStatus(userId, isActive)
-        : localRequest<{ ok: boolean }>('/api/admin/students', {
-            method: 'PATCH',
-            body: JSON.stringify({ user_id: userId, is_active: isActive }),
-          }),
+      request<{ ok: boolean }>('/api/admin/students', {
+        method: 'PATCH',
+        body: JSON.stringify({ user_id: userId, is_active: isActive }),
+      }),
     bulkPreviewStudents: (rows: BulkStudentImportInputRow[]) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.bulkPreviewStudents(rows)
-        : localRequest<{ rows: BulkStudentPreviewRow[] }>('/api/admin/students', {
-            method: 'POST',
-            body: JSON.stringify({ action: 'bulk_preview', rows }),
-          }),
+      request<{ rows: BulkStudentPreviewRow[] }>('/api/admin/students', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'bulk_preview', rows }),
+      }),
     bulkImportStudents: (rows: BulkStudentImportInputRow[]) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.bulkImportStudents(rows)
-        : localRequest<{ summary: BulkStudentImportSummary }>('/api/admin/students', {
-            method: 'POST',
-            body: JSON.stringify({ action: 'bulk_import', rows }),
-          }),
+      request<{ summary: BulkStudentImportSummary }>('/api/admin/students', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'bulk_import', rows }),
+      }),
     updateStaff: (id: string, payload: { role?: UserRole; is_active?: boolean }) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.updateStaff(id, payload)
-        : localRequest<{ ok: boolean }>(`/api/admin/staff/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ ok: boolean }>(`/api/admin/staff/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
     createDepartment: (payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.createDepartment(payload)
-        : localRequest<{ department: Department }>('/api/admin/departments', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          }),
+      request<{ department: Department }>('/api/admin/departments', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
     updateDepartment: (id: string, payload: Record<string, unknown>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.updateDepartment(id, payload)
-        : localRequest<{ department: Department }>(`/api/admin/departments/${id}`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ department: Department }>(`/api/admin/departments/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
     updateSettings: (payload: Partial<SystemSettings>) =>
-      isSupabaseConfigured()
-        ? supabaseApi.admin.updateSettings(payload)
-        : localRequest<{ settings: SystemSettings }>('/api/admin/settings', {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-          }),
+      request<{ settings: SystemSettings }>('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
   },
 };

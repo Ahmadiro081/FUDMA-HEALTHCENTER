@@ -138,12 +138,12 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
       >
         <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
           <div>
-            <h2 id="student-edit-title" className="text-base font-bold text-slate-900">
+            <h2 id="student-edit-title" className="text-base font-bold text-[#050038]">
               Edit Student Profile
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Changes synchronize across Auth login, Profile, Clinical Patient record (
-              <span className="font-mono text-[#0F4C81]">{student.hospital_number}</span>), and Group 11 index.
+              <span className="font-mono text-[#4262FF]">{student.hospital_number}</span>), and Group 11 index.
             </p>
           </div>
           <button
@@ -180,7 +180,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 maxLength={120}
                 value={form.full_name}
                 onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -196,7 +196,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 onChange={(e) =>
                   setForm((p) => ({ ...p, matric_number: e.target.value.toUpperCase() }))
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -210,7 +210,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 required
                 value={form.department}
                 onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
               <datalist id="edit-fudma-departments-list">
                 {FUDMA_DEPARTMENTS.map((dept) => (
@@ -229,7 +229,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 required
                 value={form.email}
                 onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -242,7 +242,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 type="tel"
                 value={form.phone}
                 onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -259,7 +259,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                     gender: e.target.value as '' | 'Male' | 'Female' | 'Other',
                   }))
                 }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
               >
                 <option value="">Unspecified</option>
                 <option value="Male">Male</option>
@@ -277,7 +277,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 type="date"
                 value={form.date_of_birth}
                 onChange={(e) => setForm((p) => ({ ...p, date_of_birth: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -290,7 +290,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 type="text"
                 value={form.address}
                 onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -302,7 +302,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 id="edit-stu-blood"
                 value={form.blood_group}
                 onChange={(e) => setForm((p) => ({ ...p, blood_group: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
               >
                 {BLOOD_GROUPS.map((bg) => (
                   <option key={bg} value={bg}>
@@ -320,7 +320,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 id="edit-stu-genotype"
                 value={form.genotype}
                 onChange={(e) => setForm((p) => ({ ...p, genotype: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
               >
                 {GENOTYPES.map((gt) => (
                   <option key={gt} value={gt}>
@@ -339,7 +339,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 type="text"
                 value={form.emergency_contact_name}
                 onChange={(e) => setForm((p) => ({ ...p, emergency_contact_name: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -352,7 +352,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 type="tel"
                 value={form.emergency_contact_phone}
                 onChange={(e) => setForm((p) => ({ ...p, emergency_contact_phone: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -366,7 +366,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
                 placeholder="None reported"
                 value={form.allergies}
                 onChange={(e) => setForm((p) => ({ ...p, allergies: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
           </div>
@@ -382,7 +382,7 @@ export function StudentEditModal({ student, onClose, onSaved }: StudentEditModal
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{submitting ? 'Saving & Syncing...' : 'Save Changes'}</span>

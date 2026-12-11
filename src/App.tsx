@@ -3,15 +3,11 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { AdminDashboard } from './pages/AdminDashboard';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages';
+import { ClinicLoginPage } from './pages/ClinicLoginPage';
 import { DoctorDashboard } from './pages/DoctorDashboard';
 import { LabDashboard } from './pages/LabDashboard';
-import { LandingPage } from './pages/LandingPage';
 import { NursingDashboard } from './pages/NursingDashboard';
-import { PatientDashboard } from './pages/PatientDashboard';
 import { PharmacyDashboard } from './pages/PharmacyDashboard';
-import { SetupSuperAdminPage } from './pages/SetupSuperAdminPage';
 import { StudentManagementPage } from './pages/StudentManagementPage';
 
 export default function App() {
@@ -20,23 +16,14 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/admin-login" element={<AdminLoginPage />} />
-            <Route path="/setup-super-admin" element={<SetupSuperAdminPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            {/* Direct single-clinic staff & admin software entry */}
+            <Route path="/" element={<ClinicLoginPage />} />
+            <Route path="/login" element={<ClinicLoginPage />} />
+            <Route path="/admin-login" element={<ClinicLoginPage />} />
 
+            {/* Clinic Staff & Admin Workspaces */}
             <Route
-              path="/portal/patient"
-              element={
-                <ProtectedRoute allowedRoles={['patient']}>
-                  <PatientDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/portal/nursing"
+              path="/clinic/nursing"
               element={
                 <ProtectedRoute allowedRoles={['nurse', 'admin', 'super_admin']}>
                   <NursingDashboard />
@@ -44,7 +31,7 @@ export default function App() {
               }
             />
             <Route
-              path="/portal/doctor"
+              path="/clinic/doctor"
               element={
                 <ProtectedRoute allowedRoles={['doctor', 'admin', 'super_admin']}>
                   <DoctorDashboard />
@@ -52,7 +39,7 @@ export default function App() {
               }
             />
             <Route
-              path="/portal/laboratory"
+              path="/clinic/laboratory"
               element={
                 <ProtectedRoute allowedRoles={['lab', 'admin', 'super_admin']}>
                   <LabDashboard />
@@ -60,7 +47,7 @@ export default function App() {
               }
             />
             <Route
-              path="/portal/pharmacy"
+              path="/clinic/pharmacy"
               element={
                 <ProtectedRoute allowedRoles={['pharmacy', 'admin', 'super_admin']}>
                   <PharmacyDashboard />
@@ -68,7 +55,7 @@ export default function App() {
               }
             />
             <Route
-              path="/portal/admin"
+              path="/clinic/admin"
               element={
                 <ProtectedRoute allowedRoles={['admin', 'super_admin']}>
                   <AdminDashboard />
@@ -76,13 +63,21 @@ export default function App() {
               }
             />
             <Route
-              path="/portal/admin/student-management"
+              path="/clinic/admin/patients"
               element={
-                <ProtectedRoute allowedRoles={['super_admin']}>
+                <ProtectedRoute allowedRoles={['admin', 'super_admin']}>
                   <StudentManagementPage />
                 </ProtectedRoute>
               }
             />
+
+            {/* Backwards-compatible internal navigation aliases */}
+            <Route path="/portal/nursing" element={<Navigate to="/clinic/nursing" replace />} />
+            <Route path="/portal/doctor" element={<Navigate to="/clinic/doctor" replace />} />
+            <Route path="/portal/laboratory" element={<Navigate to="/clinic/laboratory" replace />} />
+            <Route path="/portal/pharmacy" element={<Navigate to="/clinic/pharmacy" replace />} />
+            <Route path="/portal/admin" element={<Navigate to="/clinic/admin" replace />} />
+            <Route path="/portal/admin/student-management" element={<Navigate to="/clinic/admin/patients" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

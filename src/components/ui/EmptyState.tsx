@@ -9,11 +9,11 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
+    <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] px-6 py-12 text-center">
       <div className="mx-auto w-11 h-11 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center">
         {icon}
       </div>
-      <h3 className="mt-3 text-sm font-semibold text-slate-900">{title}</h3>
+      <h3 className="mt-3 text-sm font-semibold text-[#050038]">{title}</h3>
       <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">{description}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
@@ -28,7 +28,7 @@ export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
           <div key={i} className="h-24 rounded-lg border border-slate-200 bg-slate-50 animate-pulse" />
         ))}
       </div>
-      <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+      <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-4 space-y-3">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="h-10 rounded bg-slate-100 animate-pulse" />
         ))}

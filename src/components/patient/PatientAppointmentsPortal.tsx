@@ -284,9 +284,9 @@ export function PatientAppointmentsPortal({
   return (
     <div className="space-y-5">
       {/* Top workspace mode bar */}
-      <div className="rounded-lg border border-slate-200 bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-[#050038]">
             {mode === 'request' ? 'Request Consultation Slot' : 'Appointment History & Queue Tracker'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -300,7 +300,7 @@ export function PatientAppointmentsPortal({
             type="button"
             onClick={() => onModeChange('history')}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              mode === 'history' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              mode === 'history' ? 'bg-white text-[#050038] shadow-xs' : 'text-slate-600 hover:text-[#050038]'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
@@ -310,7 +310,7 @@ export function PatientAppointmentsPortal({
             type="button"
             onClick={() => onModeChange('request')}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              mode === 'request' ? 'bg-[#0F4C81] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              mode === 'request' ? 'bg-[#4262FF] text-white shadow-xs' : 'text-slate-600 hover:text-[#050038]'
             }`}
           >
             <CalendarPlus className="w-3.5 h-3.5" />
@@ -323,16 +323,16 @@ export function PatientAppointmentsPortal({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleSubmitSlotRequest}
-            className="lg:col-span-2 rounded-lg border border-slate-200 bg-white p-6 space-y-5"
+            className="lg:col-span-2 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-5"
           >
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">New Outpatient Consultation Request</h3>
+                <h3 className="text-sm font-bold text-[#050038]">New Outpatient Consultation Request</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Bookings are strictly bound to your verified patient record and checked against daily clinic capacity.
                 </p>
               </div>
-              <Lock className="w-4 h-4 text-[#0F4C81] shrink-0 mt-0.5" aria-hidden="true" />
+              <Lock className="w-4 h-4 text-[#4262FF] shrink-0 mt-0.5" aria-hidden="true" />
             </div>
 
             {formError && (
@@ -355,7 +355,7 @@ export function PatientAppointmentsPortal({
                   required
                   value={departmentId}
                   onChange={(e) => setDepartmentId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                 >
                   {activeDepartments.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -374,7 +374,7 @@ export function PatientAppointmentsPortal({
                   required
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                 >
                   {CONSULTATION_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -395,7 +395,7 @@ export function PatientAppointmentsPortal({
                   min={todayStr}
                   value={appointmentDate}
                   onChange={(e) => setAppointmentDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:border-[#2D4BE0] focus:outline-none"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export function PatientAppointmentsPortal({
                   id="req-doctor"
                   value={doctorId}
                   onChange={(e) => setDoctorId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
                 >
                   <option value="">Assign available medical officer at triage</option>
                   {departmentDoctors.map((doc) => (
@@ -452,8 +452,8 @@ export function PatientAppointmentsPortal({
                         disabled
                           ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed line-through'
                           : isSelected
-                            ? 'border-[#0F4C81] bg-[#0F4C81] text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-[#0369A1] hover:text-[#0F4C81]'
+                            ? 'border-[#4262FF] bg-[#4262FF] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-[#2D4BE0] hover:text-[#4262FF]'
                       }`}
                     >
                       {slot}
@@ -486,7 +486,7 @@ export function PatientAppointmentsPortal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Briefly describe your symptoms, onset duration, or purpose of medical review..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
 
@@ -501,7 +501,7 @@ export function PatientAppointmentsPortal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60 whitespace-nowrap shrink-0"
               >
                 <CalendarPlus className="w-3.5 h-3.5" />
                 <span>{submitting ? 'Confirming Slot...' : 'Confirm Consultation Slot'}</span>
@@ -509,25 +509,25 @@ export function PatientAppointmentsPortal({
             </div>
           </form>
 
-          <aside className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 h-fit">
+          <aside className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4 h-fit">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-              <Stethoscope className="w-4 h-4 text-[#0F4C81]" />
-              <h3 className="text-sm font-bold text-slate-900">Booking Summary</h3>
+              <Stethoscope className="w-4 h-4 text-[#4262FF]" />
+              <h3 className="text-sm font-bold text-[#050038]">Booking Summary</h3>
             </div>
             <dl className="space-y-3 text-xs">
               <div>
                 <dt className="text-slate-500">Selected Department</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5">
+                <dd className="font-semibold text-[#050038] mt-0.5">
                   {activeDepartments.find((d) => d.id === departmentId)?.name || '—'}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500">Consultation Type</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5">{category}</dd>
+                <dd className="font-semibold text-[#050038] mt-0.5">{category}</dd>
               </div>
               <div>
                 <dt className="text-slate-500">Date &amp; Slot</dt>
-                <dd className="font-mono font-semibold text-[#0F4C81] tabular-nums mt-0.5">
+                <dd className="font-mono font-semibold text-[#4262FF] tabular-nums mt-0.5">
                   {appointmentDate} · {appointmentTime}
                 </dd>
               </div>
@@ -566,7 +566,7 @@ export function PatientAppointmentsPortal({
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    statusFilter === tab.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    statusFilter === tab.id ? 'bg-white text-[#050038] shadow-xs' : 'text-slate-600 hover:text-[#050038]'
                   }`}
                 >
                   {tab.label}
@@ -582,7 +582,7 @@ export function PatientAppointmentsPortal({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search code, category, doctor..."
                 aria-label="Search appointment history"
-                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-[#050038] placeholder:text-slate-400 focus:border-[#2D4BE0] focus:outline-none"
               />
             </div>
           </div>
@@ -604,7 +604,7 @@ export function PatientAppointmentsPortal({
                 <button
                   type="button"
                   onClick={() => onModeChange('request')}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap shrink-0"
                 >
                   <CalendarPlus className="w-3.5 h-3.5" />
                   <span>Request Consultation Slot</span>
@@ -612,7 +612,7 @@ export function PatientAppointmentsPortal({
               }
             />
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -635,11 +635,11 @@ export function PatientAppointmentsPortal({
 
                     return (
                       <tr key={appt.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap tabular-nums">
+                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#050038] whitespace-nowrap tabular-nums">
                           {appt.appointment_code}
                         </td>
                         <td className="py-3 px-4">
-                          <p className="text-sm font-medium text-slate-900">{appt.consultation_category}</p>
+                          <p className="text-sm font-medium text-[#050038]">{appt.consultation_category}</p>
                           <p className="text-xs text-slate-500">{appt.department_name || 'General Outpatient'}</p>
                         </td>
                         <td className="py-3 px-4 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
@@ -711,11 +711,11 @@ export function PatientAppointmentsPortal({
 
           {/* Read-only clinical appointment detail summary */}
           {selectedAppt && (
-            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-3">
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span className="font-mono font-bold text-[#0F4C81] tabular-nums">
+                    <span className="font-mono font-bold text-[#4262FF] tabular-nums">
                       {selectedAppt.appointment_code}
                     </span>
                     <span>·</span>
@@ -723,7 +723,7 @@ export function PatientAppointmentsPortal({
                       {selectedAppt.appointment_date} at {selectedAppt.appointment_time}
                     </span>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 mt-1">
+                  <h3 className="text-sm font-bold text-[#050038] mt-1">
                     {selectedAppt.consultation_category}
                   </h3>
                 </div>
@@ -743,7 +743,7 @@ export function PatientAppointmentsPortal({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                 <div>
                   <span className="font-semibold text-slate-500 block">Department &amp; Clinician</span>
-                  <p className="text-slate-900 font-medium mt-0.5">
+                  <p className="text-[#050038] font-medium mt-0.5">
                     {selectedAppt.department_name || 'General Outpatient'}
                   </p>
                   <p className="text-slate-600 mt-0.5">

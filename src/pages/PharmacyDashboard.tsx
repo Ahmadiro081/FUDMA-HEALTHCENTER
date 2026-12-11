@@ -195,7 +195,7 @@ export function PharmacyDashboard() {
             setActiveTab('inventory');
             setShowAddMed(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Add Medication</span>
@@ -237,17 +237,17 @@ export function PharmacyDashboard() {
             <div className="rounded-xl border border-sky-300 bg-white p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
                 <div>
-                  <p className="text-xs font-mono font-semibold text-[#0F4C81]">
+                  <p className="text-xs font-mono font-semibold text-[#4262FF]">
                     Dispense Prescription · {selectedRx.prescription_code}
                   </p>
-                  <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  <h2 className="text-base font-bold text-[#050038] mt-0.5">
                     {selectedRx.patient_name} ({selectedRx.patient_hospital_number}) · Prescribed by {selectedRx.doctor_name}
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedRx(null)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  className="text-xs font-semibold text-slate-500 hover:text-[#050038]"
                 >
                   Close
                 </button>
@@ -259,7 +259,7 @@ export function PharmacyDashboard() {
                   return (
                     <div key={item.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                       <div>
-                        <p className="font-semibold text-sm text-slate-900">{item.medication_name}</p>
+                        <p className="font-semibold text-sm text-[#050038]">{item.medication_name}</p>
                         <p className="text-slate-600">
                           {item.dosage} · {item.frequency} · {item.duration} (Qty: {item.quantity_prescribed})
                         </p>
@@ -298,7 +298,7 @@ export function PharmacyDashboard() {
                   type="button"
                   disabled={dispensing}
                   onClick={() => handleUpdateRxStatus(selectedRx, 'Available')}
-                  className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-[#0F4C81]"
+                  className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-[#4262FF]"
                 >
                   Mark Available
                 </button>
@@ -332,7 +332,7 @@ export function PharmacyDashboard() {
                       type="button"
                       onClick={() => setRxFilter(status)}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                        rxFilter === status ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        rxFilter === status ? 'bg-white text-[#050038] shadow-sm' : 'text-slate-600 hover:text-[#050038]'
                       }`}
                     >
                       {status === 'all' ? 'All' : status}
@@ -348,7 +348,7 @@ export function PharmacyDashboard() {
                   description="Prescriptions sent by consultant doctors will appear here."
                 />
               ) : (
-                <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+                <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -365,7 +365,7 @@ export function PharmacyDashboard() {
                         <tr key={rx.id} className="hover:bg-slate-50/70">
                           <td className="py-3 px-4 font-mono text-xs font-semibold">{rx.prescription_code}</td>
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-slate-900">{rx.patient_name}</p>
+                            <p className="font-semibold text-[#050038]">{rx.patient_name}</p>
                             <p className="text-xs font-mono text-slate-500">{rx.patient_hospital_number}</p>
                           </td>
                           <td className="py-3 px-4 text-xs text-slate-700">{rx.doctor_name}</td>
@@ -382,7 +382,7 @@ export function PharmacyDashboard() {
                                 setSelectedRx(rx);
                                 setDispenseNotes(rx.pharmacist_notes || '');
                               }}
-                              className="rounded-lg bg-[#0F4C81] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0369A1] whitespace-nowrap"
+                              className="rounded-lg bg-[#4262FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D4BE0] whitespace-nowrap"
                             >
                               {rx.status === 'Dispensed' ? 'View' : 'Verify & Dispense'}
                             </button>
@@ -399,13 +399,13 @@ export function PharmacyDashboard() {
           {activeTab === 'inventory' && (
             <div className="space-y-6">
               {showAddMed && (
-                <form onSubmit={handleAddMedication} className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+                <form onSubmit={handleAddMedication} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5 space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900">Add Medication to Inventory</h3>
+                    <h3 className="text-sm font-bold text-[#050038]">Add Medication to Inventory</h3>
                     <button
                       type="button"
                       onClick={() => setShowAddMed(false)}
-                      className="text-xs text-slate-500 hover:text-slate-900"
+                      className="text-xs text-slate-500 hover:text-[#050038]"
                     >
                       Cancel
                     </button>
@@ -464,7 +464,7 @@ export function PharmacyDashboard() {
                     <button
                       type="submit"
                       disabled={savingMed}
-                      className="rounded-lg bg-[#0F4C81] px-4 py-2 text-xs font-semibold text-white"
+                      className="rounded-lg bg-[#4262FF] px-4 py-2 text-xs font-semibold text-white"
                     >
                       {savingMed ? 'Saving...' : 'Save Medication'}
                     </button>
@@ -473,7 +473,7 @@ export function PharmacyDashboard() {
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 rounded-lg border border-slate-200 bg-white overflow-x-auto">
+                <div className="lg:col-span-2 rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -492,13 +492,13 @@ export function PharmacyDashboard() {
                           <tr key={m.id} className="hover:bg-slate-50/70">
                             <td className="py-3 px-4 font-mono text-xs">{m.sku}</td>
                             <td className="py-3 px-4">
-                              <p className="font-semibold text-slate-900">{m.name}</p>
+                              <p className="font-semibold text-[#050038]">{m.name}</p>
                               <p className="text-xs text-slate-500">
                                 {m.generic_name} · {m.dosage_form} {m.strength}
                               </p>
                             </td>
                             <td className="py-3 px-4 text-xs text-slate-700">{m.category}</td>
-                            <td className="py-3 px-4 font-mono text-xs tabular-nums font-bold text-slate-900">
+                            <td className="py-3 px-4 font-mono text-xs tabular-nums font-bold text-[#050038]">
                               {m.stock_quantity} {m.unit_label}
                             </td>
                             <td className="py-3 px-4">
@@ -527,8 +527,8 @@ export function PharmacyDashboard() {
                   </table>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white p-5">
-                  <h3 className="text-sm font-bold text-slate-900">Dispensary Stock vs. Reorder Level</h3>
+                <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-5">
+                  <h3 className="text-sm font-bold text-[#050038]">Dispensary Stock vs. Reorder Level</h3>
                   <div className="h-64 mt-4">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={stockChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
@@ -536,7 +536,7 @@ export function PharmacyDashboard() {
                         <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#475569' }} />
                         <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
                         <Tooltip />
-                        <Bar dataKey="stock" name="In Stock" fill="#0F4C81" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="stock" name="In Stock" fill="#4262FF" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="reorder" name="Reorder Level" fill="#D97706" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -547,9 +547,9 @@ export function PharmacyDashboard() {
           )}
 
           {activeTab === 'history' && (
-            <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+            <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
               <div className="px-5 py-4 border-b border-slate-200">
-                <h2 className="text-sm font-bold text-slate-900">Pharmacy Dispensing Audit Records</h2>
+                <h2 className="text-sm font-bold text-[#050038]">Pharmacy Dispensing Audit Records</h2>
               </div>
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -567,7 +567,7 @@ export function PharmacyDashboard() {
                     .map((rx) => (
                       <tr key={rx.id}>
                         <td className="py-3 px-4 font-mono text-xs font-semibold">{rx.prescription_code}</td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{rx.patient_name}</td>
+                        <td className="py-3 px-4 font-medium text-[#050038]">{rx.patient_name}</td>
                         <td className="py-3 px-4 text-xs text-slate-600">
                           {rx.dispensing_records?.[0]?.dispensed_by_name || 'Pharmacy Staff'}
                         </td>

@@ -250,11 +250,11 @@ export function AdminStudentProvisioningPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-emerald-200 bg-white p-3.5 text-xs">
             <div>
               <span className="text-slate-500 block">Matriculation Number (Login)</span>
-              <span className="font-mono font-bold text-slate-900">{handoff.matric_number}</span>
+              <span className="font-mono font-bold text-[#050038]">{handoff.matric_number}</span>
             </div>
             <div>
               <span className="text-slate-500 block">Hospital Number</span>
-              <span className="font-mono font-bold text-[#0F4C81]">{handoff.hospital_number}</span>
+              <span className="font-mono font-bold text-[#4262FF]">{handoff.hospital_number}</span>
             </div>
             <div>
               <span className="text-slate-500 block">Student Email</span>
@@ -263,13 +263,13 @@ export function AdminStudentProvisioningPanel({
             <div>
               <span className="text-slate-500 block">Assigned Unique Password</span>
               <div className="flex items-center gap-2 mt-0.5">
-                <span className="font-mono font-bold text-slate-900">
+                <span className="font-mono font-bold text-[#050038]">
                   {revealHandoffPass ? handoff.password : '••••••••••••'}
                 </span>
                 <button
                   type="button"
                   onClick={() => setRevealHandoffPass((v) => !v)}
-                  className="text-[#0369A1] hover:underline font-semibold"
+                  className="text-[#2D4BE0] hover:underline font-semibold"
                 >
                   {revealHandoffPass ? 'Hide' : 'Show'}
                 </button>
@@ -291,15 +291,15 @@ export function AdminStudentProvisioningPanel({
       )}
 
       {/* Direct Student Provisioning Form */}
-      <form onSubmit={handleCreateSubmit} className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+      <form onSubmit={handleCreateSubmit} className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Create &amp; Synchronize New Student Account</h2>
+            <h2 className="text-base font-bold text-[#050038]">Create &amp; Synchronize New Patient Account</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Directly creates the student in Supabase Auth, syncs their clinical patient record and login index, and activates immediate sign-in with the unique password you issue.
+              Directly creates the user account, syncs their clinical patient record and hospital ID, and activates immediate portal sign-in with the unique password you issue.
             </p>
           </div>
-          <GraduationCap className="w-5 h-5 text-[#0F4C81] shrink-0" />
+          <GraduationCap className="w-5 h-5 text-[#4262FF] shrink-0" />
         </div>
 
         {formError && (
@@ -326,7 +326,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="e.g., Aisha Bello Musa"
               value={form.full_name}
               onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
 
@@ -341,7 +341,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="e.g., ENG/2024/33001"
               value={form.matric_number}
               onChange={(e) => setForm((p) => ({ ...p, matric_number: e.target.value.toUpperCase() }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
 
@@ -356,7 +356,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="Select or enter department"
               value={form.department}
               onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
             />
             <datalist id="fudma-departments-list">
               {FUDMA_DEPARTMENTS.map((dept) => (
@@ -376,7 +376,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="student@fudma.edu.ng"
               value={form.email}
               onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
 
@@ -388,7 +388,7 @@ export function AdminStudentProvisioningPanel({
               <button
                 type="button"
                 onClick={handleGeneratePassword}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0369A1] hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D4BE0] hover:underline"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Generate Unique</span>
@@ -404,7 +404,7 @@ export function AdminStudentProvisioningPanel({
                 placeholder="Assign unique password (min 6 chars)"
                 value={form.password}
                 onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm font-mono focus:border-[#0369A1] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm font-mono focus:border-[#2D4BE0] focus:outline-none"
               />
               <button
                 type="button"
@@ -427,7 +427,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="+234 800 000 0000"
               value={form.phone}
               onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
 
@@ -439,7 +439,7 @@ export function AdminStudentProvisioningPanel({
               id="stu-gender"
               value={form.gender}
               onChange={(e) => setForm((p) => ({ ...p, gender: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
             >
               <option value="">Unspecified</option>
               <option value="Male">Male</option>
@@ -456,7 +456,7 @@ export function AdminStudentProvisioningPanel({
               id="stu-blood"
               value={form.blood_group}
               onChange={(e) => setForm((p) => ({ ...p, blood_group: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
             >
               {BLOOD_GROUPS.map((bg) => (
                 <option key={bg} value={bg}>
@@ -474,7 +474,7 @@ export function AdminStudentProvisioningPanel({
               id="stu-genotype"
               value={form.genotype}
               onChange={(e) => setForm((p) => ({ ...p, genotype: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#2D4BE0] focus:outline-none"
             >
               {GENOTYPES.map((gt) => (
                 <option key={gt} value={gt}>
@@ -494,7 +494,7 @@ export function AdminStudentProvisioningPanel({
               placeholder="None reported"
               value={form.allergies}
               onChange={(e) => setForm((p) => ({ ...p, allergies: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
         </div>
@@ -503,7 +503,7 @@ export function AdminStudentProvisioningPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F4C81] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0369A1] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4262FF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BE0] disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             <GraduationCap className="w-4 h-4" />
             <span>{submitting ? 'Creating & Syncing...' : 'Create Student Account'}</span>
@@ -521,7 +521,7 @@ export function AdminStudentProvisioningPanel({
                 type="button"
                 onClick={() => setStatusFilter(tab)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-colors whitespace-nowrap shrink-0 ${
-                  statusFilter === tab ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  statusFilter === tab ? 'bg-white text-[#050038] shadow-xs' : 'text-slate-600 hover:text-[#050038]'
                 }`}
               >
                 {tab}
@@ -537,7 +537,7 @@ export function AdminStudentProvisioningPanel({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, matric no, hospital no..."
               aria-label="Search student accounts"
-              className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0369A1] focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-[#050038] placeholder:text-slate-400 focus:border-[#2D4BE0] focus:outline-none"
             />
           </div>
         </div>
@@ -549,7 +549,7 @@ export function AdminStudentProvisioningPanel({
             description="Provision a new student above to synchronize their portal login and medical record."
           />
         ) : (
-          <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+          <div className="rounded-2xl border-[1.5px] border-[#050038]/10 bg-white shadow-[0_6px_20px_rgba(5,0,56,0.04)] overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -565,16 +565,16 @@ export function AdminStudentProvisioningPanel({
                 {filteredStudents.map((stu) => (
                   <tr key={stu.patient_id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900">{stu.full_name}</p>
+                      <p className="font-semibold text-[#050038]">{stu.full_name}</p>
                       <p className="text-xs text-slate-500">
                         {stu.department || 'General Studies'}
                         {stu.blood_group && stu.blood_group !== 'Unknown' ? ` · ${stu.blood_group}` : ''}
                       </p>
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#050038] tabular-nums whitespace-nowrap">
                       {stu.matric_number || '—'}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#0F4C81] tabular-nums whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#4262FF] tabular-nums whitespace-nowrap">
                       {stu.hospital_number}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-600">

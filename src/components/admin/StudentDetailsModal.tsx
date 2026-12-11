@@ -87,8 +87,8 @@ export function StudentDetailsModal({
         <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-[#0F4C81] shrink-0" />
-              <h2 id="student-detail-title" className="text-base font-bold text-slate-900 truncate">
+              <GraduationCap className="w-5 h-5 text-[#4262FF] shrink-0" />
+              <h2 id="student-detail-title" className="text-base font-bold text-[#050038] truncate">
                 {detail ? detail.full_name : 'Student Profile Details'}
               </h2>
               {detail && (
@@ -105,9 +105,9 @@ export function StudentDetailsModal({
             </div>
             {detail && (
               <p className="mt-1 text-xs font-mono text-slate-600">
-                Matric: <span className="font-semibold text-slate-900">{detail.matric_number || '—'}</span>
+                Matric: <span className="font-semibold text-[#050038]">{detail.matric_number || '—'}</span>
                 {' · '}
-                Hospital No: <span className="font-semibold text-[#0F4C81]">{detail.hospital_number}</span>
+                Hospital No: <span className="font-semibold text-[#4262FF]">{detail.hospital_number}</span>
               </p>
             )}
           </div>
@@ -142,27 +142,27 @@ export function StudentDetailsModal({
               {/* Academic & Portal Sync Section */}
               <section className="rounded-lg border border-slate-200 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-700">
-                  <ShieldCheck className="w-4 h-4 text-[#0F4C81]" />
+                  <ShieldCheck className="w-4 h-4 text-[#4262FF]" />
                   <span>Academic &amp; Portal Identity</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-slate-500 block">Matriculation Number</span>
-                    <span className="font-mono font-semibold text-slate-900">
+                    <span className="font-mono font-semibold text-[#050038]">
                       {detail.matric_number || '—'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Academic Department</span>
-                    <span className="font-medium text-slate-900">{detail.department || 'Unspecified'}</span>
+                    <span className="font-medium text-[#050038]">{detail.department || 'Unspecified'}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Hospital Number</span>
-                    <span className="font-mono font-semibold text-[#0F4C81]">{detail.hospital_number}</span>
+                    <span className="font-mono font-semibold text-[#4262FF]">{detail.hospital_number}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Portal Login Status</span>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-[#050038]">
                       {detail.has_auth_account || detail.user_id
                         ? detail.is_active
                           ? 'Active (Can Sign In)'
@@ -172,7 +172,7 @@ export function StudentDetailsModal({
                   </div>
                   <div>
                     <span className="text-slate-500 block">Whitelist Sync</span>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium text-[#050038]">
                       {detail.is_whitelisted ? 'Synchronized in Whitelist' : 'Direct / Clinical Record'}
                     </span>
                   </div>
@@ -188,13 +188,13 @@ export function StudentDetailsModal({
               {/* Personal & Contact Section */}
               <section className="rounded-lg border border-slate-200 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-700">
-                  <FileText className="w-4 h-4 text-[#0F4C81]" />
+                  <FileText className="w-4 h-4 text-[#4262FF]" />
                   <span>Personal &amp; Contact Information</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-slate-500 block">Full Name</span>
-                    <span className="font-semibold text-slate-900">{detail.full_name}</span>
+                    <span className="font-semibold text-[#050038]">{detail.full_name}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Email Address</span>
@@ -206,7 +206,7 @@ export function StudentDetailsModal({
                   </div>
                   <div>
                     <span className="text-slate-500 block">Gender</span>
-                    <span className="text-slate-900">{detail.gender || 'Unspecified'}</span>
+                    <span className="text-[#050038]">{detail.gender || 'Unspecified'}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Date of Birth</span>
@@ -228,23 +228,23 @@ export function StudentDetailsModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-slate-500 block">Blood Group</span>
-                    <span className="font-mono font-semibold text-slate-900">
+                    <span className="font-mono font-semibold text-[#050038]">
                       {detail.blood_group || 'Unknown'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Genotype</span>
-                    <span className="font-mono font-semibold text-slate-900">
+                    <span className="font-mono font-semibold text-[#050038]">
                       {detail.genotype || 'Unknown'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Known Allergies</span>
-                    <span className="text-slate-900">{detail.allergies || 'None reported'}</span>
+                    <span className="text-[#050038]">{detail.allergies || 'None reported'}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Emergency Contact Name</span>
-                    <span className="text-slate-900">{detail.emergency_contact_name || '—'}</span>
+                    <span className="text-[#050038]">{detail.emergency_contact_name || '—'}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Emergency Contact Phone</span>
@@ -262,7 +262,7 @@ export function StudentDetailsModal({
               {/* Clinical Utilization Summary */}
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-700">
-                  <Activity className="w-4 h-4 text-[#0F4C81]" />
+                  <Activity className="w-4 h-4 text-[#4262FF]" />
                   <span>Preserved Clinical Records Summary</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -277,7 +277,7 @@ export function StudentDetailsModal({
                       key={item.label}
                       className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-center"
                     >
-                      <span className="block text-lg font-bold font-mono tabular-nums text-slate-900">
+                      <span className="block text-lg font-bold font-mono tabular-nums text-[#050038]">
                         {item.count}
                       </span>
                       <span className="block text-[11px] font-medium text-slate-500">{item.label}</span>
@@ -291,7 +291,7 @@ export function StudentDetailsModal({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                     <div className="rounded-lg border border-slate-200 p-3 text-xs space-y-2">
                       <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                        <Calendar className="w-3.5 h-3.5 text-[#0F4C81]" />
+                        <Calendar className="w-3.5 h-3.5 text-[#4262FF]" />
                         <span>Recent Appointments</span>
                       </div>
                       {detail.recent_appointments.length === 0 ? (

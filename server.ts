@@ -3,7 +3,6 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import dotenv from 'dotenv';
 import {
-  DEMO_USER_IDS,
   addActivityLog,
   addNotification,
   enrichDoctor,
@@ -15,13 +14,6 @@ import {
   verifyPassword,
   type StoredUser,
 } from './server/db.ts';
-import { provisionSupabaseStaff } from './api/admin/staff.ts';
-import { provisionSupabaseStudent } from './api/admin/students.ts';
-import {
-  SUPER_ADMIN_USERNAME,
-  provisionSuperAdminHandler,
-} from './api/admin/provision-super-admin.ts';
-import { loginWithMatricOrEmail } from './api/auth/login-matric.ts';
 import type {
   AppointmentStatus,
   AuthUser,
@@ -32,40 +24,9 @@ import type {
 
 dotenv.config();
 
-function isConfiguredSupabaseUrl(val: string | undefined): boolean {
-  const trimmed = (val || '').trim();
-  if (!trimmed || trimmed.includes('your-project-id')) return false;
-  return /^https?:\/\//i.test(trimmed);
-}
-
-function isConfiguredSupabaseKey(val: string | undefined): boolean {
-  const trimmed = (val || '').trim();
-  if (!trimmed || trimmed.length < 20) return false;
-  if (
-    trimmed.includes('your-public-supabase-anon-key') ||
-    trimmed.includes('your-service-role')
-  ) {
-    return false;
-  }
-  return true;
-}
-
 const PORT = Number(process.env.PORT || 3000);
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
-const IS_EXPLICIT_DEV = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
-const ALLOW_LOCAL_JSON_DEMO = process.env.ALLOW_LOCAL_JSON_DEMO === 'true';
-const DISABLE_LOCAL_JSON_DEMO = process.env.ALLOW_LOCAL_JSON_DEMO === 'false';
-const HAS_ANY_SUPABASE_CONFIG =
-  isConfiguredSupabaseUrl(process.env.SUPABASE_URL) ||
-  isConfiguredSupabaseUrl(process.env.VITE_SUPABASE_URL) ||
-  isConfiguredSupabaseKey(process.env.VITE_SUPABASE_ANON_KEY) ||
-  isConfiguredSupabaseKey(process.env.SUPABASE_ANON_KEY) ||
-  isConfiguredSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY);
-const LOCAL_JSON_ENABLED =
-  !IS_PRODUCTION &&
-  !HAS_ANY_SUPABASE_CONFIG &&
-  !DISABLE_LOCAL_JSON_DEMO &&
-  (ALLOW_LOCAL_JSON_DEMO || IS_EXPLICIT_DEV);
+const SUPER_ADMIN_USERNAME = 'HMS-ADMIN-01';
 
 const PLACEHOLDER_SECRETS = new Set([
   'change-this-to-a-long-random-string-in-production',
@@ -76,22 +37,8 @@ const PLACEHOLDER_SECRETS = new Set([
 
 function resolveSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
-  if (IS_PRODUCTION && LOCAL_JSON_ENABLED) {
-    if (!configured || PLACEHOLDER_SECRETS.has(configured) || configured.length < 32) {
-      console.error(
-        '[SECURITY FATAL] SESSION_SECRET must be configured with at least 32 random characters when local session mode is enabled in production.'
-      );
-      process.exit(1);
-    }
-    return configured;
-  }
   if (configured && !PLACEHOLDER_SECRETS.has(configured) && configured.length >= 16) {
     return configured;
-  }
-  if (!IS_PRODUCTION) {
-    console.warn(
-      '[SECURITY WARNING] SESSION_SECRET is not set; using an ephemeral random secret for this development process.'
-    );
   }
   return crypto.randomBytes(32).toString('hex');
 }
@@ -140,52 +87,16 @@ function verifyToken(token: string): TokenPayload | null {
   }
 }
 
-function setSessionCookie(res: Response, token: string): void {
-  res.cookie('fudma_token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: IS_PRODUCTION,
-    path: '/',
-    maxAge: SESSION_TTL_MS,
-  });
-}
-
-function clearSessionCookie(res: Response): void {
-  res.clearCookie('fudma_token', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: IS_PRODUCTION,
-    path: '/',
-  });
-}
-
 function getTokenFromRequest(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     return authHeader.slice(7).trim();
-  }
-  const cookieHeader = req.headers.cookie;
-  if (cookieHeader) {
-    const cookies = cookieHeader.split(';').map((c) => c.trim());
-    for (const c of cookies) {
-      if (c.startsWith('fudma_token=')) {
-        return decodeURIComponent(c.slice('fudma_token='.length));
-      }
-    }
   }
   return null;
 }
 
 interface AuthedRequest extends Request {
   currentUser?: StoredUser;
-}
-
-function isDisallowedDemoUserInProd(user: StoredUser): boolean {
-  if (!IS_PRODUCTION && !HAS_ANY_SUPABASE_CONFIG) return false;
-  if (DEMO_USER_IDS.has(user.id)) {
-    return true;
-  }
-  return false;
 }
 
 function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
@@ -207,10 +118,6 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   }
   if (user.role !== payload.role) {
     res.status(401).json({ error: 'Session role changed. Please sign in again.' });
-    return;
-  }
-  if (isDisallowedDemoUserInProd(user)) {
-    res.status(403).json({ error: 'Demonstration accounts are disabled in production.' });
     return;
   }
   req.currentUser = user;
@@ -366,42 +273,13 @@ async function startServer(): Promise<void> {
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
       );
     }
     next();
   });
 
   app.use(express.json({ limit: '1mb' }));
-
-  function isSupabaseBearerToken(req: Request): boolean {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
-    const token = authHeader.slice(7).trim();
-    return token.split('.').length === 3;
-  }
-
-  // Disable all local JSON hospital routes in production or when Supabase is configured
-  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
-    if (
-      req.path === '/admin/staff' ||
-      req.path === '/admin/students' ||
-      req.path === '/admin/provision-super-admin' ||
-      req.path === '/auth/login-matric'
-    ) {
-      next();
-      return;
-    }
-    if (!LOCAL_JSON_ENABLED) {
-      res.status(503).json({
-        error: HAS_ANY_SUPABASE_CONFIG
-          ? 'Local JSON endpoints are disabled while Supabase mode is configured.'
-          : 'Local JSON storage is disabled. Configure Supabase environment variables or explicitly enable local demo mode in non-production.',
-      });
-      return;
-    }
-    next();
-  });
 
   const loginLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
@@ -439,247 +317,6 @@ async function startServer(): Promise<void> {
     message: 'Too many matriculation verification attempts. Please wait a few minutes and try again.',
   });
 
-  // Supabase Auth matriculation/email login adapter (used in production & Supabase dev mode)
-  app.all('/api/auth/login-matric', (req: Request, res: Response, next: NextFunction) => {
-    void loginWithMatricOrEmail(req, res).catch(next);
-  });
-
-  // Group 11 Step 1 Matriculation Verification (local dev store)
-  app.post('/api/auth/verify-matric', verifyMatricLimiter, (req: Request, res: Response) => {
-    const normMatric = normalizeMatricNumber(req.body?.matric_number);
-    if (!normMatric || !/^[A-Z0-9]+\/\d{4}\/\d+$/.test(normMatric)) {
-      res.json({
-        ok: false,
-        code: 'INVALID_FORMAT',
-        message:
-          'Access Denied. Your matriculation number is not authorised for Group 11 registration. Please contact your project administrator.',
-      });
-      return;
-    }
-
-    const db = loadDb();
-    const isPrivilegedSuperAdmin =
-      normMatric === SUPER_ADMIN_USERNAME ||
-      db.privileged_accounts.some(
-        (entry) => normalizeMatricNumber(entry.login_username) === normMatric
-      );
-    if (isPrivilegedSuperAdmin) {
-      const isProvisioned =
-        db.privileged_accounts.some(
-          (entry) => normalizeMatricNumber(entry.login_username) === normMatric
-        ) || db.users.some((u) => u.role === 'super_admin');
-      res.json({
-        ok: false,
-        code: 'PRIVILEGED_SUPER_ADMIN',
-        matric_number: normMatric,
-        is_provisioned: isProvisioned,
-        message: isProvisioned
-          ? `${SUPER_ADMIN_USERNAME} is the designated Initial Super Administrator identity and has already been provisioned. Please sign in through Portal Sign In with your credentials.`
-          : `${SUPER_ADMIN_USERNAME} is recognised as the designated Initial Super Administrator identity. Complete the Initial Super Administrator registration form below to provision your account securely.`,
-      });
-      return;
-    }
-
-    const wl = db.group11_student_whitelist.find(
-      (entry) => normalizeMatricNumber(entry.matric_number) === normMatric
-    );
-
-    if (!wl) {
-      res.json({
-        ok: false,
-        code: 'NOT_FOUND',
-        message:
-          'Access Denied. Your matriculation number is not authorised for Group 11 registration. Please contact your project administrator.',
-      });
-      return;
-    }
-
-    if (wl.is_registered || wl.registered_user_id) {
-      res.json({
-        ok: false,
-        code: 'ALREADY_REGISTERED',
-        message:
-          'This matriculation number has already been registered. Please sign in with your matriculation number and password.',
-      });
-      return;
-    }
-
-    res.json({
-      ok: true,
-      code: 'VERIFIED',
-      full_name: wl.full_name,
-      matric_number: wl.matric_number,
-      department: wl.department,
-    });
-  });
-
-  app.post('/api/auth/register', registerLimiter, (req: Request, res: Response) => {
-    const {
-      email,
-      password,
-      phone,
-      gender,
-      date_of_birth,
-      address,
-      matric_or_staff_id,
-      blood_group,
-      genotype,
-      allergies,
-      emergency_contact_name,
-      emergency_contact_phone,
-      role: requestedRole,
-    } = req.body ?? {};
-
-    if (requestedRole !== undefined && requestedRole !== 'patient') {
-      res.status(403).json({ error: 'Public registration may only create patient accounts.' });
-      return;
-    }
-
-    const normMatric = normalizeMatricNumber(matric_or_staff_id);
-    if (!normMatric) {
-      res.status(403).json({
-        error:
-          'Access Denied. Your matriculation number is not authorised for Group 11 registration. Please contact your project administrator.',
-      });
-      return;
-    }
-
-    const db = loadDb();
-    if (
-      normMatric === SUPER_ADMIN_USERNAME ||
-      db.privileged_accounts.some(
-        (entry) => normalizeMatricNumber(entry.login_username) === normMatric
-      )
-    ) {
-      res.status(403).json({
-        error: `${normMatric} is the designated Super Administrator identity and cannot be registered as a public patient account.`,
-      });
-      return;
-    }
-
-    const wl = db.group11_student_whitelist.find(
-      (entry) => normalizeMatricNumber(entry.matric_number) === normMatric
-    );
-    if (!wl) {
-      res.status(403).json({
-        error:
-          'Access Denied. Your matriculation number is not authorised for Group 11 registration. Please contact your project administrator.',
-      });
-      return;
-    }
-    if (wl.is_registered || wl.registered_user_id) {
-      res.status(409).json({
-        error: `This matriculation number (${wl.matric_number}) has already been registered. Please sign in instead.`,
-      });
-      return;
-    }
-
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email address and password are required.' });
-      return;
-    }
-    const normalizedEmail = String(email).trim().toLowerCase();
-    if (!VALID_EMAIL_REGEX.test(normalizedEmail)) {
-      res.status(400).json({ error: 'Please enter a valid email address.' });
-      return;
-    }
-    const passStr = String(password);
-    if (passStr.length < 6 || passStr.length > 128) {
-      res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
-      return;
-    }
-    if (['123456', 'password', 'qwerty'].includes(passStr.toLowerCase())) {
-      res.status(400).json({ error: 'Please choose a stronger password.' });
-      return;
-    }
-    if (gender && !ALLOWED_GENDERS.has(String(gender))) {
-      res.status(400).json({ error: 'Invalid gender selection.' });
-      return;
-    }
-    if (blood_group && !ALLOWED_BLOOD_GROUPS.has(String(blood_group))) {
-      res.status(400).json({ error: 'Invalid blood group selection.' });
-      return;
-    }
-    if (genotype && !ALLOWED_GENOTYPES.has(String(genotype))) {
-      res.status(400).json({ error: 'Invalid genotype selection.' });
-      return;
-    }
-
-    if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const userId = crypto.randomUUID();
-    // SECURITY INVARIANT: Identity fields come strictly from the verified Group 11 whitelist record; role is always 'patient'.
-    const newUser: StoredUser = {
-      id: userId,
-      full_name: wl.full_name,
-      email: normalizedEmail,
-      phone: phone ? String(phone).trim() : null,
-      gender: gender || null,
-      date_of_birth: date_of_birth && isValidCalendarDate(String(date_of_birth)) ? String(date_of_birth) : null,
-      address: address ? String(address).trim() : null,
-      is_active: true,
-      role: 'patient',
-      password_hash: hashPassword(passStr),
-      created_at: now,
-      updated_at: now,
-    };
-
-    const hospNum = `FUDMA-HC-26-${String(db.patients.length + 101).padStart(4, '0')}`;
-    const newPatient = {
-      id: crypto.randomUUID(),
-      profile_id: userId,
-      hospital_number: hospNum,
-      matric_or_staff_id: wl.matric_number,
-      patient_category: 'Student' as const,
-      faculty_or_unit: wl.department,
-      blood_group: blood_group || 'Unknown',
-      genotype: genotype || 'Unknown',
-      allergies: allergies ? String(allergies).trim() : 'None reported',
-      emergency_contact_name: emergency_contact_name ? String(emergency_contact_name).trim() : null,
-      emergency_contact_phone: emergency_contact_phone ? String(emergency_contact_phone).trim() : null,
-      is_walk_in: false,
-      full_name: wl.full_name,
-      email: newUser.email,
-      phone: newUser.phone,
-      gender: newUser.gender,
-      date_of_birth: newUser.date_of_birth,
-      address: newUser.address,
-      created_at: now,
-      updated_at: now,
-    };
-
-    wl.is_registered = true;
-    wl.registered_user_id = userId;
-    wl.registered_at = now;
-
-    db.users.push(newUser);
-    db.patients.push(newPatient);
-    addNotification(db, {
-      recipient_user_id: userId,
-      title: 'Welcome to FUDMA HEALTHCENTER',
-      message: `Your verified student patient file (${hospNum}) for ${wl.matric_number} is active.`,
-      category: 'account',
-    });
-    addActivityLog(db, {
-      actor_id: userId,
-      actor_name: wl.full_name,
-      actor_role: 'patient',
-      action: 'GROUP11_PATIENT_REGISTERED',
-      entity_type: 'patient',
-      entity_id: hospNum,
-      details: `Verified Group 11 registration completed for ${wl.matric_number} (${wl.department}).`,
-    });
-    saveDb(db);
-
-    const token = signToken(newUser);
-    setSessionCookie(res, token);
-    res.status(201).json({ token, user: buildAuthUser(newUser) });
-  });
-
   app.post('/api/auth/login', loginIpLimiter, loginLimiter, (req: Request, res: Response) => {
     const rawIdentifier = String(
       req.body?.identifier ?? req.body?.email ?? req.body?.matric_number ?? ''
@@ -688,9 +325,7 @@ async function startServer(): Promise<void> {
     const adminOnly = req.body?.admin_only === true;
     if (!rawIdentifier || !password) {
       res.status(400).json({
-        error: adminOnly
-          ? 'Administrator email (or username) and password are required.'
-          : 'Matriculation number (or email) and password are required.',
+        error: 'Staff email (or username) and password are required.',
       });
       return;
     }
@@ -707,86 +342,61 @@ async function startServer(): Promise<void> {
         matchedPrivilegedUsername = priv?.login_username || user.email;
       }
     } else {
-      const normMatric = normalizeMatricNumber(rawIdentifier);
+      const normCode = normalizeMatricNumber(rawIdentifier);
       const priv = db.privileged_accounts.find(
-        (entry) => normalizeMatricNumber(entry.login_username) === normMatric
+        (entry) => normalizeMatricNumber(entry.login_username) === normCode
       );
       if (priv) {
-        user = db.users.find((u) => u.id === priv.user_id && u.role === 'super_admin');
+        user = db.users.find((u) => u.id === priv.user_id);
         matchedPrivilegedUsername = priv.login_username;
-      } else if (adminOnly) {
-        res.status(401).json({
-          error: 'Access denied. No authorized Super Administrator account matches those credentials.',
-        });
-        return;
-      } else if (normMatric === SUPER_ADMIN_USERNAME) {
-        res.status(403).json({
-          error:
-            `Initial Super Administrator (${SUPER_ADMIN_USERNAME}) has not been provisioned yet. Complete secure server-side provisioning before signing in.`,
-        });
-        return;
-      } else {
-        const wl = db.group11_student_whitelist.find(
-          (entry) => normalizeMatricNumber(entry.matric_number) === normMatric
-        );
-        if (wl && wl.is_registered && wl.registered_user_id) {
-          user = db.users.find((u) => u.id === wl.registered_user_id);
-        }
       }
     }
 
     if (!user || !verifyPassword(password, user.password_hash)) {
-      res.status(401).json({
-        error: isEmail
-          ? 'Invalid email or password.'
-          : matchedPrivilegedUsername || adminOnly
-            ? 'Invalid administrator username or password.'
-            : 'Invalid matriculation number or password.',
-      });
+      res.status(401).json({ error: 'Invalid staff email/username or password.' });
       return;
     }
     if (!user.is_active) {
-      res.status(403).json({ error: 'This account has been deactivated by an administrator.' });
+      res.status(403).json({ error: 'This staff account has been deactivated by the Clinic Administrator.' });
       return;
     }
-    if (adminOnly && user.role !== 'super_admin') {
+    if (user.role === 'patient') {
       res.status(403).json({
-        error: 'Access denied. Only authorized Super Administrator accounts may sign in here.',
+        error: 'Access is restricted to clinic administrators and staff.',
       });
       return;
     }
-    if (isDisallowedDemoUserInProd(user)) {
-      res.status(403).json({ error: 'Demonstration accounts are disabled in production.' });
+    if (adminOnly && user.role !== 'admin' && user.role !== 'super_admin') {
+      res.status(403).json({
+        error: 'Access denied. Only authorized Clinic Administrator accounts may sign in here.',
+      });
       return;
     }
 
-    if (user.role === 'super_admin') {
+    if (user.role === 'super_admin' || user.role === 'admin') {
       addActivityLog(db, {
         actor_id: user.id,
         actor_name: user.full_name,
-        actor_role: 'super_admin',
-        action: 'SUPER_ADMIN_LOGIN',
-        entity_type: 'privileged_account',
+        actor_role: user.role,
+        action: user.role === 'super_admin' ? 'SUPER_ADMIN_LOGIN' : 'ADMIN_LOGIN',
+        entity_type: 'user',
         entity_id: matchedPrivilegedUsername || user.email,
-        details: `Super Admin authenticated via ${isEmail ? 'email' : matchedPrivilegedUsername || SUPER_ADMIN_USERNAME}.`,
+        details: `Clinic Administrator authenticated via ${isEmail ? 'email' : matchedPrivilegedUsername || SUPER_ADMIN_USERNAME}.`,
       });
       saveDb(db);
     }
 
     const token = signToken(user);
-    setSessionCookie(res, token);
     res.json({ token, user: buildAuthUser(user) });
   });
 
   app.post('/api/auth/logout', (_req: Request, res: Response) => {
-    clearSessionCookie(res);
     res.json({ ok: true });
   });
 
   app.post('/api/auth/reset-password', resetLimiter, (_req: Request, res: Response) => {
     res.status(403).json({
-      error:
-        'Unauthenticated password reset is disabled for security. Use Supabase Auth email recovery or contact the System Administrator.',
+      error: 'Please contact your Hospital System Administrator to reset your portal credentials.',
     });
   });
 
@@ -2401,11 +2011,6 @@ async function startServer(): Promise<void> {
   // ADMINISTRATOR & SUPER ADMIN ROUTES
   // =========================================================================
 
-  app.all('/api/admin/provision-super-admin', registerLimiter, (req: Request, res: Response, next: NextFunction) => {
-    // Super Admin provisioning is exclusively handled via Supabase Admin API + DB finalization RPC; never write to local JSON
-    void provisionSuperAdminHandler(req, res).catch(next);
-  });
-
   app.get('/api/admin/overview', requireAuth, requireRole('admin', 'super_admin'), (_req: AuthedRequest, res: Response) => {
     const db = loadDb();
     const today = new Date().toISOString().slice(0, 10);
@@ -2477,17 +2082,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.all('/api/admin/students', (req: AuthedRequest, res: Response, next: NextFunction) => {
-    if (
-      HAS_ANY_SUPABASE_CONFIG ||
-      IS_PRODUCTION ||
-      !LOCAL_JSON_ENABLED ||
-      isSupabaseBearerToken(req)
-    ) {
-      void provisionSupabaseStudent(req, res).catch(next);
-      return;
-    }
-
+  app.all('/api/admin/students', (req: AuthedRequest, res: Response) => {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
@@ -2505,7 +2100,7 @@ async function startServer(): Promise<void> {
     }
 
     requireAuth(req, res, () => {
-      requireRole('super_admin')(req, res, () => {
+      requireRole('admin', 'super_admin')(req, res, () => {
         const db = loadDb();
         const admin = req.currentUser!;
 
@@ -3172,17 +2767,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.all('/api/admin/staff', (req: AuthedRequest, res: Response, next: NextFunction) => {
-    if (
-      HAS_ANY_SUPABASE_CONFIG ||
-      IS_PRODUCTION ||
-      !LOCAL_JSON_ENABLED ||
-      isSupabaseBearerToken(req)
-    ) {
-      void provisionSupabaseStaff(req, res).catch(next);
-      return;
-    }
-
+  app.all('/api/admin/staff', (req: AuthedRequest, res: Response) => {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
@@ -3483,11 +3068,11 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`FUDMA HEALTHCENTER server running on http://0.0.0.0:${PORT}`);
+    console.log(`MedCore HMS server running on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start FUDMA HEALTHCENTER server:', err);
+  console.error('Failed to start MedCore HMS server:', err);
   process.exit(1);
 });

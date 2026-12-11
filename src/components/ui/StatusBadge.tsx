@@ -12,7 +12,7 @@ import {
 export function StatusBadge({ status }: { status: string }) {
   const normalized = status.toLowerCase();
 
-  let colorClass = 'bg-slate-100 text-slate-700 border-slate-200';
+  let colorClass = 'bg-[#FAFAFC] text-[#050038]/75 border-[#050038]/15';
   let Icon = Clock;
 
   if (
@@ -24,7 +24,7 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'normal' ||
     normalized === 'active'
   ) {
-    colorClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    colorClass = 'bg-[#E6FAF2] text-[#047857] border-[#059669]/25';
     Icon = CheckCircle2;
   } else if (
     normalized === 'in consultation' ||
@@ -33,8 +33,9 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'checked in' ||
     normalized === 'sample collected'
   ) {
-    colorClass = 'bg-sky-50 text-sky-800 border-sky-200';
-    Icon = normalized.includes('sample') || normalized === 'processing' ? FlaskConical : Stethoscope;
+    colorClass = 'bg-[#E8F1FF] text-[#2D4BE0] border-[#4262FF]/25';
+    Icon =
+      normalized.includes('sample') || normalized === 'processing' ? FlaskConical : Stethoscope;
   } else if (
     normalized === 'booked' ||
     normalized === 'waiting' ||
@@ -45,7 +46,7 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'urgent' ||
     normalized === 'abnormal'
   ) {
-    colorClass = 'bg-amber-50 text-amber-800 border-amber-200';
+    colorClass = 'bg-[#FFF5C2] text-[#050038] border-[#EAB308]/40';
     Icon = normalized === 'partially dispensed' ? Pill : Clock;
   } else if (
     normalized === 'cancelled' ||
@@ -55,7 +56,7 @@ export function StatusBadge({ status }: { status: string }) {
     normalized === 'stat' ||
     normalized === 'inactive'
   ) {
-    colorClass = 'bg-red-50 text-red-800 border-red-200';
+    colorClass = 'bg-[#FFE4E6] text-[#BE123C] border-[#E11D48]/25';
     Icon = normalized === 'cancelled' || normalized === 'unavailable' ? XCircle : AlertTriangle;
   } else {
     Icon = FileCheck2;
@@ -63,7 +64,7 @@ export function StatusBadge({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 ${colorClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0 ${colorClass}`}
     >
       <Icon className="w-3.5 h-3.5 shrink-0" />
       <span>{status}</span>
